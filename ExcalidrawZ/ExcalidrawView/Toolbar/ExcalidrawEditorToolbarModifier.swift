@@ -27,7 +27,6 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
     @Environment(FileState.self) var fileState
     @Environment(ToolState.self) var toolState
     @Environment(LockedContentStateStore.self) private var lockedContentState
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
 
     @State private var isCollaboratorPopoverPresented = false
     @State private var lockedFileAccessRequest: LockedFileAccessRequest?
@@ -329,6 +328,19 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
             } else {
                 ExcalidrawToolbar()
             }
+#if DEBUG
+            if lockedContentState.activeFileLockState == .plaintext {
+                Button {
+                    Task { @MainActor in
+                        await fileState.excalidrawWebCoordinator?.toggleAgentComments()
+                    }
+                } label: {
+                    Label("Comments", systemImage: "bubble.left.and.bubble.right")
+                }
+                .help("Comments")
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+            }
+#endif
         }
     }
 
@@ -419,11 +431,6 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                         EmptyView()
                 }
 #endif
-
-                if fileState.currentActiveGroup == nil,
-                   aiChatPreferences.isAIEnabled && AIChatAvailability.isAvailable {
-                    AICreditsToolbarButton()
-                }
             }
         }
     }

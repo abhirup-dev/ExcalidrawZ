@@ -53,6 +53,8 @@ struct WhatsNewSheetViewModifier: ViewModifier {
             }
             .bindWindow($window)
             .watch(value: migrationState.phase) { newValue in
+                // An incoming board must open directly, without the upstream release announcement.
+                if Bundle.main.bundleIdentifier == "dev.abhirup.agentboards" { return }
                 if newValue == .closed {
 #if DEBUG
                     isPresented = true

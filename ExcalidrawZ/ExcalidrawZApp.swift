@@ -19,8 +19,6 @@ import ChocofordUI
 #if os(macOS) && !APP_STORE
 import Sparkle
 #endif
-import LLMCore
-import LLMKit
 
 extension Notification.Name {
     static let shouldHandleImport = Notification.Name("ShouldHandleImport")
@@ -32,38 +30,6 @@ extension Notification.Name {
     static let toggleShare = Notification.Name("ToggleShare")
     static let lockedContentDidReset = Notification.Name("LockedContentDidReset")
     static let lockedContentDidDeleteFile = Notification.Name("LockedContentDidDeleteFile")
-}
-
-extension LLMClient {
-#if DEBUG
-#if os(iOS)
-    static let shared = LLMClient(
-        authProvider: .xcode(bundleID: "com.chocoford.excalidraw-Debug"),
-        uploadProvider: .none,
-        uploadPolicy: .automatic,
-        baseURL: URL(string: "http://192.168.31.114:8080")!,
-        byokModelCredentialsProvider: { try await AIInferenceBilling.credentialsForRequest(for: $0) }
-    )
-#else
-    static let shared = LLMClient(
-        authProvider: .xcode(bundleID: "com.chocoford.excalidraw-Debug"),
-        uploadProvider: .none,
-        uploadPolicy: .automatic,
-        byokModelCredentialsProvider: { try await AIInferenceBilling.credentialsForRequest(for: $0) }
-    )
-#endif
-#else
-    static let shared = LLMClient(
-        authProvider: .appStore(
-            bundleID: "com.chocoford.excalidraw",
-            ascAppID: 6754812067,
-            subscriptionGroupID: "21660497"
-        ),
-        uploadProvider: .none,
-        uploadPolicy: .automatic,
-        byokModelCredentialsProvider: { try await AIInferenceBilling.credentialsForRequest(for: $0) }
-    )
-#endif
 }
 
 @main
@@ -84,6 +50,11 @@ struct ExcalidrawZApp: App {
     @Environment(\.openWindow) private var openWindow
 #endif
     init() {
+#if os(macOS)
+        if Bundle.main.bundleIdentifier == "dev.abhirup.agentboards" {
+            UserDefaults.standard.register(defaults: ["DisableCloudSync": true, "ExcalidrawZMCPServerEnabled": false])
+        }
+#endif
         // Configure logging level
         LoggingSystem.bootstrap { label in
             var stdoutHandler = StreamLogHandler.standardOutput(label: label)
@@ -107,7 +78,7 @@ struct ExcalidrawZApp: App {
         // This is where you can also pass an updater delegate if you need one
 #if os(macOS) && !APP_STORE
         updaterController = SPUStandardUpdaterController(
-            startingUpdater: true,
+            startingUpdater: Bundle.main.bundleIdentifier != "dev.abhirup.agentboards",
             updaterDelegate: nil,
             userDriverDelegate: nil
         )
@@ -147,103 +118,6 @@ struct ExcalidrawZApp: App {
             }
         }
         
-        // Configure LLMKit
-        let llmPersistenceProvider = LLMPersistenceProvider()
-
-        // Setup tool registry with basic tools. The list is pulled out
-        // so we can mirror it into `ToolDisplayNameCache` synchronously
-        // — UI code (ToolCallCard, etc.) can't `await` into the actor
-        // to look up a tool's `displayName`, so the cache snapshot is
-        // populated up-front on the same array.
-        let toolRegistry = ToolRegistry()
-        let tools: [Tool] = [
-            WebSearchTool(client: .shared),
-            WebFetchTool(),
-            CalculatorTool(),
-            DateTimeTool(),
-            ReadBasicDrawingGuideTool(),
-            FileAccessStatusTool(),
-            GetCurrentFileTool(),
-            ReadFileTool(),
-            ReadCanvasImageTool(),
-            ExportTool(),
-            InsertMathTool(),
-            AdjustElementsTool(),
-            NavigateCanvasTool(),
-            SetCanvasPreferencesTool(),
-            RenameFileTool(),
-            ListGroupsTool(),
-            ListAllFilesTool(),
-            ListLocalFoldersTool(),
-            ListLocalFilesTool(),
-            QueryFileHistoryTool(),
-            RestoreFileHistoryTool(),
-            ListLibrariesTool(),
-            ListLibraryItemsTool(),
-            QueryLibraryItemTool(),
-            AddLibraryItemToCanvasTool(),
-            FinalAnswerTool()
-        ].map(LockedContentProtectedTool.init)
-        ToolDisplayNameCache.register(tools)
-        Task {
-            await toolRegistry.register(tools)
-        }
-
-        let llmState = LLMStateObject(
-            llmClient: .shared,
-            toolRegistry: toolRegistry,
-            persistenceProvider: llmPersistenceProvider,
-            streamPublishStrategy: .throttled(0.33),
-            schemeCredentialsProvider: { connectionID, model in
-                try await AIInferenceBillingState.shared.credentials(connectionID: connectionID, model: model)
-            }
-        )
-        self._llmState = StateObject(wrappedValue: llmState)
-        AIChatInferenceSessions.shared.configure(serverState: llmState)
-        AIChatSchemeCatalog.shared.observeAuthentication(in: llmState)
-
-        if AIChatPreferences.shared.isAIEnabled {
-            Task {
-                await LLMServiceActivationCoordinator.shared.restoreIfAIEnabled(reason: .appLaunch)
-            }
-        }
-
-        // AI chat attachment GC. Kicked off in the background after a
-        // long delay so it doesn't fight with cold-start work, and so
-        // any in-flight CloudKit hydrate of the messages table can land
-        // first — otherwise we'd see freshly-synced rows as orphaned
-        // (their attachments arrive with the row but the GC runs before
-        // the row is locally visible) and delete legitimate files.
-        Task.detached(priority: .background) {
-            try? await Task.sleep(for: .seconds(15))
-            await Self.runAttachmentGC()
-        }
-
-    }
-
-    /// Walk every persisted message's `filesData` JSON, harvest the
-    /// fileIDs that are still referenced, and ask the attachment repo
-    /// to delete on-disk files that aren't in that set. Runs at most
-    /// once per launch — anything written / deleted after this point
-    /// is handled by the live insert / delete paths and doesn't need
-    /// GC. Best-effort: failures inside log and swallow.
-    private static func runAttachmentGC() async {
-        do {
-            let blobs = try await PersistenceController.shared.aiConversationRepository.fetchAllFilesDataBlobs()
-            let referenced = blobs.flatMap { blob -> [PersistedFile] in
-                (try? JSONDecoder().decode([PersistedFile].self, from: blob)) ?? []
-            }
-            let referencedIDs = Set(referenced.compactMap { record -> String? in
-                guard record.kind == .local else { return nil }
-                return record.fileID
-            })
-            await PersistenceController.shared.aiChatAttachmentRepository.garbageCollect(
-                referencedFileIDs: referencedIDs
-            )
-        } catch {
-            // Swallowed: GC is best-effort and a transient fetch failure
-            // shouldn't be surfaced to the user.
-        }
     }
     // Can not run agent in a sandboxed app.
     // let service = SMAppService.agent(plistName: "com.chocoford.excalidraw.ExcalidrawServer.agent.plist")
@@ -253,14 +127,9 @@ struct ExcalidrawZApp: App {
 #if os(macOS) && !APP_STORE
     @State private var updateChecker = UpdateChecker()
 #endif
-    @StateObject private var llmState: LLMStateObject
-    @Bindable private var inferenceBilling = AIInferenceBillingState.shared
-    private var defaultAISession: AIChatInferenceSessions.Session { AIChatInferenceSessions.shared.session(for: nil) }
-    @State private var aiChatState = AIChatState()
     @State private var lockedContentState = LockedContentStateStore()
 
     @State private var isArchiveFilesExporterPresented = false
-    @State private var didScheduleAIConversationCacheWarmup = false
 
 
     let server = ExcalidrawServer()
@@ -277,10 +146,8 @@ struct ExcalidrawZApp: App {
                 .environment(\.managedObjectContext, PersistenceController.shared.container.viewContext)
                 .environment(appPrefernece)
                 .environment(store)
-                .environment(aiChatState)
                 .environment(lockedContentState)
                 .environment(\.filePreviewLockStateStore, lockedContentState)
-                .llmProvider(state: defaultAISession.state, client: defaultAISession.client)
                 .lockedContentAutoRelock(lockedContentState: lockedContentState)
                 .onAppear {
 #if os(macOS)
@@ -291,7 +158,6 @@ struct ExcalidrawZApp: App {
 #if os(macOS) && !APP_STORE
                     updateChecker.assignUpdater(updater: updaterController.updater)
 #endif
-                    scheduleAIConversationCacheWarmupIfNeeded()
                 }
         }
         // prevent window being open by urls.
@@ -444,27 +310,11 @@ struct ExcalidrawZApp: App {
                 .environment(store)
                 .environment(lockedContentState)
                 .environment(\.filePreviewLockStateStore, lockedContentState)
-                .llmProvider(state: defaultAISession.state, client: defaultAISession.client)
 #if !APP_STORE
                 .environment(updateChecker)
 #endif
         }
 #endif
-    }
-
-    @MainActor
-    private func scheduleAIConversationCacheWarmupIfNeeded() {
-        guard !didScheduleAIConversationCacheWarmup else { return }
-        didScheduleAIConversationCacheWarmup = true
-
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
-            guard AIChatAvailability.canUseAI else { return }
-            guard case .loaded = llmState.conversations else {
-                await llmState.refreshConversations()
-                return
-            }
-        }
     }
 }
 

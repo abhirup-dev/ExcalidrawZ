@@ -295,6 +295,9 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
                result.fileId == request.fileID,
                result.requestId == transportRequestID,
                commitLoadedFile(request) {
+#if DEBUG && os(macOS)
+                await core?.startAgentBoardSync(fileID: fileID)
+#endif
                 return .loaded(result)
             }
 
@@ -674,6 +677,9 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
         // Newly imported media may be durable in native storage before it reaches
         // the WebView cache. Rehydrate it before replacing the live scene.
         try await core.refreshMediaItemsIfNeeded(referencedBy: data)
+#if DEBUG && os(macOS)
+        await core.stopAgentBoardSync(fileID: currentLoadedFileID)
+#endif
         guard !Task.isCancelled, isCurrentLoadRequest(request) else { return nil }
 
         let result = try await core.webActor.loadFile(
@@ -776,9 +782,18 @@ final class ExcalidrawDocumentSyncController: @unchecked Sendable {
     func resetFileLoadState() {
         snapshotCoordinator.reset()
         lock.lock()
+#if DEBUG && os(macOS)
+        let previousFileID = loadState.confirmedFileID
+#endif
         loadState.reset()
         stateChangeSuppressions.removeAll()
         lock.unlock()
+#if DEBUG && os(macOS)
+        Task { @MainActor [weak self] in
+            guard let self, self.currentLoadedFileID == nil else { return }
+            await self.core?.stopAgentBoardSync(fileID: previousFileID)
+        }
+#endif
         loadEventContinuation.yield(.reset)
     }
 

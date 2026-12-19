@@ -18,8 +18,6 @@
 		3913C0262FED942F00689184 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 3913C0252FED942F00689184 /* ChocofordEssentials */; };
 		3913C0282FED942F00689184 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3913C0272FED942F00689184 /* ChocofordUI */; };
 		3914876D2960AFD10042927A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 3914876C2960AFD10042927A /* Sparkle */; };
-		391716482FC3EF0100568AE9 /* LLMKit in Frameworks */ = {isa = PBXBuildFile; productRef = 391716472FC3EF0100568AE9 /* LLMKit */; };
-		391716552FC3EF3F00568AE9 /* LLMKit in Frameworks */ = {isa = PBXBuildFile; productRef = 391716542FC3EF3F00568AE9 /* LLMKit */; };
 		391721082FC4006800568AE9 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 391721072FC4006800568AE9 /* ChocofordEssentials */; };
 		3917210A2FC4006800568AE9 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 391721092FC4006800568AE9 /* ChocofordUI */; };
 		394A7FAF2C515CB700D4918B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394A7FAE2C515CB700D4918B /* RootView.swift */; };
@@ -103,8 +101,6 @@
 		39ED18552D3FDE1C00E437A0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 39ED18532D3FDE1C00E437A0 /* Localizable.xcstrings */; };
 		39F71C4D2FA88BD30040C8D7 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 39F71C4C2FA88BD30040C8D7 /* ChocofordEssentials */; };
 		39F71C4F2FA88BD30040C8D7 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39F71C4E2FA88BD30040C8D7 /* ChocofordUI */; };
-		39F8B6EE2F137973006D5A90 /* LLMKit in Frameworks */ = {isa = PBXBuildFile; productRef = 39F8B6ED2F137973006D5A90 /* LLMKit */; };
-		39F8C2192F1579F7006D5A90 /* LLMCore in Frameworks */ = {isa = PBXBuildFile; productRef = 39F8C2182F1579F7006D5A90 /* LLMCore */; };
 		39FD00013012100000C10001 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 39FD00013012100000C10004 /* MSAL */; };
 		39FD00013012100000C10002 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 39FD00013012100000C10005 /* MSAL */; };
 		7E21756455434E8EAB04D9D3 /* ExcalidrawDocument.icns in Resources */ = {isa = PBXBuildFile; fileRef = A537CFEF92184BFBBDB31B77 /* ExcalidrawDocument.icns */; };
@@ -424,14 +420,11 @@
 				39704EDF2E7990BC00B98F7A /* Vortex in Frameworks */,
 				3998125E2E73EBF400B7AAC9 /* ChocofordUI in Frameworks */,
 				3973D6092E7D1A7B005FD6A5 /* AVKit.framework in Frameworks */,
-				391716482FC3EF0100568AE9 /* LLMKit in Frameworks */,
-				39F8B6EE2F137973006D5A90 /* LLMKit in Frameworks */,
 				3998125D2E73EBF400B7AAC9 /* ChocofordEssentials in Frameworks */,
 				3999925C2E654D3D000FF1EC /* MarkdownUI in Frameworks */,
 				39E4A9C02D410437002BF98C /* ChocofordUI in Frameworks */,
 				39E4A9BF2D410437002BF98C /* ChocofordEssentials in Frameworks */,
 				398F14552CF738ED0061CCF9 /* SwiftyAlert in Frameworks */,
-				39F8C2192F1579F7006D5A90 /* LLMCore in Frameworks */,
 				3910878A2DFFCC200057F493 /* Logging in Frameworks */,
 				39BE12F12CB7DD97006781D5 /* Zlib in Frameworks */,
 				3963A0742C6C7EAA00472AE7 /* FlyingFox in Frameworks */,
@@ -450,7 +443,6 @@
 				394BBCDF2FDDEB0300E25D8F /* ChocofordUI in Frameworks */,
 				399812642E73EBF400B7AAC9 /* ChocofordUI in Frameworks */,
 				39F71C4F2FA88BD30040C8D7 /* ChocofordUI in Frameworks */,
-				391716552FC3EF3F00568AE9 /* LLMKit in Frameworks */,
 				399812632E73EBF400B7AAC9 /* ChocofordEssentials in Frameworks */,
 				39EAA0693000FB3B0044EE1C /* ChocofordEssentials in Frameworks */,
 				3913C0282FED942F00689184 /* ChocofordUI in Frameworks */,
@@ -676,9 +668,6 @@
 				398B158B2E4379A5003D1F4B /* SmoothGradient */,
 				3999925B2E654D3D000FF1EC /* MarkdownUI */,
 				39704EDE2E7990BC00B98F7A /* Vortex */,
-				39F8B6ED2F137973006D5A90 /* LLMKit */,
-				39F8C2182F1579F7006D5A90 /* LLMCore */,
-				391716472FC3EF0100568AE9 /* LLMKit */,
 				3910E992301462BD00E422D4 /* KeyboardShortcuts */,
 			);
 			productName = ExcaliDrawZ;
@@ -740,7 +729,6 @@
 				39704ED92E7990AD00B98F7A /* Vortex */,
 				39F71C4C2FA88BD30040C8D7 /* ChocofordEssentials */,
 				39F71C4E2FA88BD30040C8D7 /* ChocofordUI */,
-				391716542FC3EF3F00568AE9 /* LLMKit */,
 				391721072FC4006800568AE9 /* ChocofordEssentials */,
 				391721092FC4006800568AE9 /* ChocofordUI */,
 				394BB86A2FD5F8DB00E25D8F /* ChocofordEssentials */,
@@ -877,7 +865,6 @@
 				398B15832E437999003D1F4B /* XCRemoteSwiftPackageReference "SmoothGradient" */,
 				3999925A2E654D3D000FF1EC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
 				39704ED82E7990AD00B98F7A /* XCRemoteSwiftPackageReference "Vortex" */,
-				391716462FC3EF0100568AE9 /* XCRemoteSwiftPackageReference "LLMKit" */,
 				39EAA0673000FB3B0044EE1C /* XCRemoteSwiftPackageReference "ChocofordKit" */,
 				3910E991301462BD00E422D4 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
 			);
@@ -1519,9 +1506,9 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = ExcalidrawZ/ExcalidrawZ.entitlements;
-				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_ENTITLEMENTS = Config/POC.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
+				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 122;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"ExcalidrawZ/Preview Content\"";
@@ -1540,8 +1527,8 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = ExcalidrawZ/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = ExcalidrawZ;
+				INFOPLIST_FILE = Config/POC-Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Agent Boards";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
@@ -1563,9 +1550,10 @@
 				LOCALIZED_STRING_SWIFTUI_SUPPORT = NO;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
 				MARKETING_VERSION = 3.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.chocoford.excalidraw-Debug";
-				PRODUCT_NAME = ExcalidrawZ;
-				REGISTER_APP_GROUPS = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.abhirup.agentboards;
+				PRODUCT_NAME = "Agent Boards";
+				PRODUCT_MODULE_NAME = ExcalidrawZ;
+				REGISTER_APP_GROUPS = NO;
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -1724,8 +1712,7 @@
 		3987A5172CB54B200054D7D5 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = QuickLookPreviewExtension/QuickLookPreviewExtension.entitlements;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 122;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1744,9 +1731,9 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
 				MARKETING_VERSION = 3.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.chocoford.excalidraw-Debug.QLPreviewExt";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.abhirup.agentboards.QLPreviewExt;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
+				REGISTER_APP_GROUPS = NO;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
@@ -1928,14 +1915,6 @@
 				minimumVersion = 2.0.0;
 			};
 		};
-		391716462FC3EF0100568AE9 /* XCRemoteSwiftPackageReference "LLMKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/chocoford/LLMKit.git";
-			requirement = {
-				branch = dev;
-				kind = branch;
-			};
-		};
 		3963A03C2C6C7EAA00472AE7 /* XCRemoteSwiftPackageReference "ChocofordKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/chocoford/ChocofordKit.git";
@@ -2064,16 +2043,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 3914876B2960AFD00042927A /* XCRemoteSwiftPackageReference "Sparkle" */;
 			productName = Sparkle;
-		};
-		391716472FC3EF0100568AE9 /* LLMKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 391716462FC3EF0100568AE9 /* XCRemoteSwiftPackageReference "LLMKit" */;
-			productName = LLMKit;
-		};
-		391716542FC3EF3F00568AE9 /* LLMKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 391716462FC3EF0100568AE9 /* XCRemoteSwiftPackageReference "LLMKit" */;
-			productName = LLMKit;
 		};
 		391721072FC4006800568AE9 /* ChocofordEssentials */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -2274,14 +2243,6 @@
 		39F71C4E2FA88BD30040C8D7 /* ChocofordUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChocofordUI;
-		};
-		39F8B6ED2F137973006D5A90 /* LLMKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = LLMKit;
-		};
-		39F8C2182F1579F7006D5A90 /* LLMCore */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = LLMCore;
 		};
 		39FD00013012100000C10004 /* MSAL */ = {
 			isa = XCSwiftPackageProductDependency;

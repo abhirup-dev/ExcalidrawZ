@@ -115,3 +115,5 @@ Resources/scripts/**
 
 # Maintained as a separate private repository.
 /worker/
+
+/.build-mac/

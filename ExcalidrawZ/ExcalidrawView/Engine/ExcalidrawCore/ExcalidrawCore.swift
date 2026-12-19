@@ -10,6 +10,9 @@ import SwiftUI
 import WebKit
 import Logging
 import Combine
+#if DEBUG && os(macOS)
+import Darwin
+#endif
 
 @Observable
 class ExcalidrawCore: NSObject {
@@ -101,7 +104,12 @@ class ExcalidrawCore: NSObject {
     func configWebView() {
         logger.info("Configure Web View...")
         let config = WKWebViewConfiguration()
+#if DEBUG && os(macOS)
+        // The agent board client journals unconfirmed edits across app restarts.
+        config.websiteDataStore = .default()
+#else
         config.websiteDataStore = .nonPersistent()
+#endif
         
         let userContentController = WKUserContentController()
         userContentController.add(self, name: "excalidrawZ")
@@ -110,6 +118,9 @@ class ExcalidrawCore: NSObject {
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         ))
+#if DEBUG && os(macOS)
+        addAgentBoardScript(to: userContentController)
+#endif
         
         do {
             let consoleHandlerScript = try WKUserScript(
@@ -215,6 +226,95 @@ class ExcalidrawCore: NSObject {
         }
     }
 }
+
+#if DEBUG && os(macOS)
+extension ExcalidrawCore {
+    private static let herdrBoardsDirectory: String? = {
+        // In a sandbox NSHomeDirectory points to the app's container.
+        guard let home = getpwuid(getuid())?.pointee.pw_dir else { return nil }
+        return URL(fileURLWithPath: String(cString: home), isDirectory: true)
+            .appendingPathComponent(".local/share/herdr-draw/links", isDirectory: true)
+            .resolvingSymlinksInPath().path
+    }()
+
+    // The CLI creates an empty, private launch document per endpoint and board.
+    // Never suppress saving for a normal drawing or an arbitrary nested path.
+    static func agentBoard(for url: URL) -> (name: String, port: UInt16)? {
+        guard url.isFileURL, let directory = herdrBoardsDirectory else { return nil }
+        let resolved = url.standardizedFileURL.resolvingSymlinksInPath()
+        let parent = resolved.deletingLastPathComponent()
+        let name = resolved.deletingPathExtension().lastPathComponent
+        guard resolved.pathExtension == "excalidraw",
+              parent.deletingLastPathComponent().path == directory,
+              let port = UInt16(parent.lastPathComponent), port > 0,
+              String(port) == parent.lastPathComponent,
+              name.range(of: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", options: .regularExpression) != nil
+        else { return nil }
+        return (name, port)
+    }
+
+    private func addAgentBoardScript(to controller: WKUserContentController) {
+        guard let url = Bundle.main.url(forResource: "agent-sync", withExtension: "js",
+                                        subdirectory: "excalidraw-latest"),
+              let comments = Bundle.main.url(forResource: "agent-comments", withExtension: "js",
+                                             subdirectory: "excalidraw-latest"),
+              let commentSource = try? String(contentsOf: comments, encoding: .utf8),
+              let source = try? String(contentsOf: url, encoding: .utf8) else {
+            logger.warning("Agent board script is missing from the app bundle")
+            return
+        }
+        controller.addUserScript(WKUserScript(source: """
+            if (location.origin === "http://127.0.0.1:\(ExcalidrawServer.port)" &&
+                location.pathname === "/index.html") {
+                \(commentSource)
+                window.__attachAgentBoard = (board, port) => {
+                    window.agentBoardConfig = { url: "ws://127.0.0.1:" + port + "/", board, allowedBoards: [board] };
+                    \(source)
+                };
+            }
+            """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+    }
+
+    @MainActor
+    func startAgentBoardSync(fileID: String) async {
+        guard parent?.type == .normal, parent?.fileState.currentActiveFile?.id == fileID,
+              documentSyncController.currentLoadedFileID == fileID,
+              let url = URL(string: fileID), let board = Self.agentBoard(for: url) else { return }
+        do {
+            _ = try await webView.callAsyncJavaScript(
+                "window.__attachAgentBoard(board, port)", arguments: ["board": board.name, "port": Int(board.port)], contentWorld: .page
+            )
+        } catch {
+            logger.warning("Failed to attach Agent board: \(error)")
+        }
+    }
+
+    @MainActor
+    func toggleAgentComments() async {
+        guard parent?.type == .normal, let fileID = parent?.fileState.currentActiveFile?.id,
+              documentSyncController.currentLoadedFileID == fileID else { return }
+        do {
+            _ = try await webView.callAsyncJavaScript(
+                "window.toggleAgentComments(fileID)", arguments: ["fileID": fileID], contentWorld: .page
+            )
+        } catch {
+            logger.warning("Cannot open comments: \(error)")
+        }
+    }
+
+    @MainActor
+    func stopAgentBoardSync(fileID: String?) async {
+        _ = try? await webView.callAsyncJavaScript(
+            "window.agentComments?.stop()", arguments: [:], contentWorld: .page
+        )
+        guard parent?.type == .normal, let fileID, let url = URL(string: fileID),
+              Self.agentBoard(for: url) != nil else { return }
+        _ = try? await webView.callAsyncJavaScript(
+            "window.agentBoardSync?.stop()", arguments: [:], contentWorld: .page
+        )
+    }
+}
+#endif
 
 extension ExcalidrawCore {
     func updateCameraState(_ camera: CameraState) {
