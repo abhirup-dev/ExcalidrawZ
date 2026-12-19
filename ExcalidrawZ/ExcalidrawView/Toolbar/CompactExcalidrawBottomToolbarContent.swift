@@ -12,7 +12,6 @@ import UniformTypeIdentifiers
 import PhotosUI
 
 import ChocofordUI
-import LLMKit
 import SFSafeSymbols
 import UIKit
 
@@ -24,36 +23,12 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
     @Environment(FileState.self) private var fileState
     @Environment(ToolState.self) private var toolState
     @Environment(LayoutState.self) private var layoutState
-    @Environment(AIChatState.self) private var aiChatState
-    @EnvironmentObject private var llmState: LLMStateObject
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
 
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .bottomBar) {
             if fileState.currentActiveFile != nil {
                 if toolState.inDragMode {
-                    if layoutState.isCompactAIChatToolbarPresented,
-                       canPresentCompactAIChatToolbarInput {
-                        if compactAIChatIsReplying {
-                            compactAIChatToolbarFullscreenButton
-                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                            Spacer(minLength: 0)
-                        } else if layoutState.isCompactAIChatInputEditing {
-                            Spacer(minLength: 0)
-                        } else {
-                            compactAIChatToolbarAttachmentMenu
-                            Spacer(minLength: 0)
-                            compactAIChatToolbarPlaceholder
-                                .frame(maxWidth: .infinity)
-                            Spacer(minLength: 0)
-                        }
-                        if !compactAIChatIsReplying || compactAIChatShowsStopButton {
-                            compactAIChatToolbarCloseButton
-                                .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                        }
-                    } else {
-                        compactDragModeControls
-                    }
+                    compactDragModeControls
                 } else if let activatedTool = toolState.activatedTool, activatedTool != .cursor {
                     activeToolControls(activatedTool)
                 } else {
@@ -215,12 +190,6 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
                 icon: .play,
                 title: String(localizable: .presentationTitle)
             )
-            compactInspectorTabButton(
-                tab: .aiChat,
-                icon: .sparkles,
-                title: "AI Chat",
-                action: toggleCompactAIChatPresentation
-            )
         }
         .fixedSize(horizontal: true, vertical: false)
     }
@@ -233,12 +202,6 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
                 icon: .book,
                 title: String(localizable: .librariesTitle)
             )
-            compactInspectorTabButton(
-                tab: .aiChat,
-                icon: .sparkles,
-                title: "AI Chat",
-                action: toggleCompactAIChatPresentation
-            )
             compactInspectorTabsMenu()
         }
         .padding(.horizontal, 16)
@@ -250,60 +213,6 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
             FileICloudSyncStatusIndicator(file: activeFile)
                 .frame(width: 28, height: 28)
         }
-    }
-
-    @ViewBuilder
-    private var compactAIChatToolbarAttachmentMenu: some View {
-        CompactAIChatToolbarAttachmentMenu {
-            layoutState.enterCompactAIChatInputEditing()
-        }
-    }
-
-    @ViewBuilder
-    private var compactAIChatToolbarPlaceholder: some View {
-        CompactAIChatToolbarPlaceholderButton(draftState: compactAIChatDraftState) {
-            layoutState.enterCompactAIChatInputEditing()
-        }
-    }
-
-    @ViewBuilder
-    private var compactAIChatToolbarFullscreenButton: some View {
-        NavigationLink(value: EditorRoute.aiChat) {
-            Image(systemSymbol: .rectangleExpandVertical)
-                .font(.system(size: 16, weight: .medium))
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .foregroundStyle(Color.primary)
-        .help(.localizable(.aiChatButtonFullscreen))
-        .accessibilityLabel(Text(localizable: .aiChatButtonFullscreen))
-    }
-
-    @ViewBuilder
-    private var compactAIChatToolbarCloseButton: some View {
-        Button {
-            if compactAIChatShowsStopButton {
-                stopCompactAIChatGeneration()
-            } else {
-                layoutState.exitCompactAIChatToolbar()
-            }
-        } label: {
-            ZStack {
-                if compactAIChatShowsStopButton {
-                    Image(systemSymbol: .stopFill)
-                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                } else {
-                    Image(systemSymbol: .xmark)
-                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                }
-            }
-                .font(.system(size: 16, weight: .medium))
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
-        }
-        .foregroundStyle(compactAIChatShowsStopButton ? Color.accentColor : Color.primary)
-        .help(compactAIChatToolbarTrailingTitle)
-        .animation(.smooth(duration: 0.2), value: compactAIChatShowsStopButton)
     }
 
     @ViewBuilder
@@ -419,20 +328,7 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
     }
 
     private func compactInspectorTabIsActive(_ tab: LayoutState.InspectorTab) -> Bool {
-        if tab == .aiChat, layoutState.isCompactAIChatToolbarPresented {
-            return true
-        }
-        if tab == .aiChat, layoutState.isAIChatIslandMode {
-            return true
-        }
         return layoutState.isInspectorPresented && layoutState.activeInspectorTab == tab
-    }
-
-    private var canPresentCompactAIChatToolbarInput: Bool {
-        usesCompactIOSBottomToolbar &&
-            AIChatAvailability.isAvailable &&
-            aiChatPreferences.isAIEnabled &&
-            !fileState.currentActiveFileIsInTrash
     }
 
     private var usesCompactIOSBottomToolbar: Bool {
@@ -440,68 +336,6 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
             horizontalSizeClass: containerHorizontalSizeClass,
             containerWidth: containerSize.width
         )
-    }
-
-    private var compactAIChatDraftState: AIChatPromptDraftState {
-        aiChatState.promptDraftState(
-            conversationID: fileState.aiChatConversationID,
-            fileScope: fileState.currentActiveFile?.aiConversationFileScope
-        )
-    }
-
-    private var compactAIChatIsGenerating: Bool {
-        guard let conversationID = fileState.aiChatConversationID else { return false }
-        return llmState.isRunning(conversationID: conversationID)
-    }
-
-    private var compactAIChatIsReplying: Bool {
-        compactAIChatIsGenerating ||
-            layoutState.isCompactAIChatReplyTickerVisible ||
-            layoutState.isCompactAIChatReplyStartPending
-    }
-
-    private var compactAIChatShowsStopButton: Bool {
-        compactAIChatIsGenerating || layoutState.isCompactAIChatReplyStartPending
-    }
-
-    private var compactAIChatToolbarTrailingTitle: String {
-        compactAIChatShowsStopButton ? "Stop AI generation" : String(localizable: .generalButtonClose)
-    }
-
-    private func stopCompactAIChatGeneration() {
-        let wasGenerating = compactAIChatIsGenerating
-        layoutState.isCompactAIChatReplyStartPending = false
-        guard let conversationID = fileState.aiChatConversationID else {
-            layoutState.isCompactAIChatReplyTickerVisible = false
-            return
-        }
-        llmState.cancelGeneration(conversationID: conversationID)
-        aiChatState.markGenerationCancelled(conversationID: conversationID)
-        if !wasGenerating {
-            layoutState.isCompactAIChatReplyTickerVisible = false
-        }
-        withAnimation(.easeInOut(duration: 0.2)) {
-            aiChatState.pendingQueue.removeAll()
-        }
-    }
-
-    private func toggleCompactAIChatPresentation() {
-        if layoutState.isCompactAIChatToolbarPresented {
-            if layoutState.isCompactAIChatInputEditing {
-                layoutState.exitCompactAIChatToolbar()
-            } else {
-                layoutState.enterCompactAIChatInputEditing()
-            }
-        } else if canPresentCompactAIChatToolbarInput {
-            if !toolState.inDragMode {
-                toolState.setActivedTool(.hand)
-            }
-            layoutState.enterCompactAIChatToolbar()
-        } else if layoutState.isAIChatIslandMode {
-            layoutState.isAIChatIslandMode = false
-        } else {
-            layoutState.toggleInspector(.aiChat)
-        }
     }
 
     @ViewBuilder
@@ -546,40 +380,6 @@ struct CompactExcalidrawBottomToolbarContent: ToolbarContent {
     }
 }
 
-private struct CompactAIChatToolbarPlaceholderButton: View {
-    @Bindable var draftState: AIChatPromptDraftState
-
-    let onBeginEditing: () -> Void
-
-    private var displayText: String {
-        let text = draftState.text
-            .components(separatedBy: .newlines)
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? String(localizable: .aiChatInputPlaceholder) : text
-    }
-
-    var body: some View {
-        Button {
-            onBeginEditing()
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemSymbol: .sparkles)
-
-                Text(displayText)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        .help("AI Chat")
-    }
-}
-
 struct CompactExcalidrawBottomToolbarStateModifier: ViewModifier {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.containerSize) private var containerSize
@@ -589,16 +389,6 @@ struct CompactExcalidrawBottomToolbarStateModifier: ViewModifier {
     @Environment(ToolState.self) private var toolState
     @Environment(LayoutState.self) private var layoutState
     @Environment(LockedContentStateStore.self) private var lockedContentState
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
-
-    private var canPresentCompactAIChatToolbarInput: Bool {
-        usesCompactIOSBottomToolbar &&
-            lockedContentState.activeFileLockState != .locked &&
-            fileState.currentActiveFile != nil &&
-            AIChatAvailability.isAvailable &&
-            aiChatPreferences.isAIEnabled &&
-            !fileState.currentActiveFileIsInTrash
-    }
 
     private var usesCompactIOSBottomToolbar: Bool {
         ExcalidrawToolbarLayoutPolicy.usesCompactIOSBottomToolbar(
@@ -607,55 +397,12 @@ struct CompactExcalidrawBottomToolbarStateModifier: ViewModifier {
         )
     }
 
-    private var shouldShowCompactAIChatToolbarInput: Bool {
-        layoutState.isCompactAIChatToolbarPresented && canPresentCompactAIChatToolbarInput
-    }
-
     func body(content: Content) -> some View {
         content
             .watch(value: toolState.activatedTool) { newValue in
                 guard usesCompactIOSBottomToolbar else { return }
                 syncActiveTool(newValue)
             }
-            .watch(value: toolState.inDragMode) { inDragMode in
-                guard !inDragMode else { return }
-                layoutState.exitCompactAIChatToolbar()
-            }
-            .watch(value: fileState.currentActiveFile?.id) { _ in
-                layoutState.exitCompactAIChatToolbar()
-            }
-            .watch(value: lockedContentState.activeFileLockState) { lockState in
-                guard lockState == .locked else { return }
-                layoutState.exitCompactAIChatToolbar()
-            }
-            .watch(value: canPresentCompactAIChatToolbarInput) { canPresent in
-                guard !canPresent else { return }
-                layoutState.exitCompactAIChatToolbar()
-            }
-            .watch(value: shouldShowCompactAIChatToolbarInput) { shouldShowInput in
-                guard shouldShowInput else { return }
-                enterCompactAIChatInputEditingIfNeeded()
-            }
-            .watch(value: layoutState.isCompactAIChatToolbarPresented) { isPresented in
-                guard isPresented else { return }
-                guard canPresentCompactAIChatToolbarInput else {
-                    layoutState.exitCompactAIChatToolbar()
-                    return
-                }
-                if !toolState.inDragMode {
-                    toolState.setActivedTool(.hand)
-                }
-                enterCompactAIChatInputEditingIfNeeded()
-            }
-    }
-
-    private func enterCompactAIChatInputEditingIfNeeded() {
-        guard shouldShowCompactAIChatToolbarInput,
-              !layoutState.isCompactAIChatInputEditing
-        else {
-            return
-        }
-        layoutState.enterCompactAIChatInputEditing()
     }
 
     private func syncActiveTool(_ newValue: ExcalidrawTool?) {
@@ -674,145 +421,6 @@ struct CompactExcalidrawBottomToolbarStateModifier: ViewModifier {
                 alertToast(error)
             }
         }
-    }
-}
-
-private struct CompactAIChatToolbarAttachmentMenu: View {
-    @Environment(FileState.self) private var fileState
-    @Environment(LayoutState.self) private var layoutState
-    @Environment(AIChatState.self) private var aiChatState
-
-    @State private var isImagePickerPresented = false
-    @State private var isPhotoLibraryPickerPresented = false
-    @State private var selectedPhotoPickerItems: [PhotosPickerItem] = []
-    @State private var isCameraPickerPresented = false
-
-    let onAttachImages: () -> Void
-
-    private var promptDraftKey: String {
-        aiChatState.promptDraftKey(
-            conversationID: fileState.aiChatConversationID,
-            fileScope: fileState.currentActiveFile?.aiConversationFileScope
-        )
-    }
-
-    var body: some View {
-        ZStack {
-            Menu {
-                Button {
-                    beginAttachmentPickerPresentation()
-                    isImagePickerPresented = true
-                } label: {
-                    Label(.localizable(.exportSheetButtonFile), systemSymbol: .doc)
-                }
-
-                Button {
-                    presentPhotoLibraryPicker()
-                } label: {
-                    Label(.localizable(.aiChatInputAttachmentMenuItemPhotoLibrary), systemSymbol: .photoOnRectangle)
-                }
-
-                Button {
-                    beginAttachmentPickerPresentation()
-                    isCameraPickerPresented = true
-                } label: {
-                    Label(.localizable(.aiChatInputAttachmentMenuItemCamera), systemSymbol: .camera)
-                }
-                .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-            } label: {
-                Label(.localizable(.aiChatInputAttachmentMenuButtonAdd), systemSymbol: .plus)
-                    .labelStyle(.iconOnly)
-                    .font(.system(size: 17, weight: .semibold))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .menuIndicator(.hidden)
-
-            Color.clear
-                .frame(width: 0, height: 0)
-                .photosPicker(
-                    isPresented: $isPhotoLibraryPickerPresented,
-                    selection: $selectedPhotoPickerItems,
-                    matching: .images
-                )
-        }
-        .disabled(fileState.isAIChatConversationLoading || fileState.currentActiveFileIsInTrash)
-        .fileImporter(
-            isPresented: $isImagePickerPresented,
-            allowedContentTypes: [.image],
-            allowsMultipleSelection: true
-        ) { result in
-            finishAttachmentPickerPresentation()
-            handleImagePickerResult(result)
-        }
-        .sheet(isPresented: $isCameraPickerPresented, onDismiss: {
-            finishAttachmentPickerPresentation()
-        }) {
-            AIChatCameraImagePicker { image in
-                handleCameraImage(image)
-            }
-            .ignoresSafeArea()
-        }
-        .watch(value: isPhotoLibraryPickerPresented) { _, isPresented in
-            guard !isPresented else { return }
-            finishAttachmentPickerPresentation()
-        }
-        .watch(value: selectedPhotoPickerItems.map(\.itemIdentifier)) { _ in
-            handlePhotoPickerItems(selectedPhotoPickerItems)
-        }
-    }
-
-    @MainActor
-    private func presentPhotoLibraryPicker() {
-        beginAttachmentPickerPresentation()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(120))
-            isPhotoLibraryPickerPresented = true
-        }
-    }
-
-    @MainActor
-    private func beginAttachmentPickerPresentation() {
-        layoutState.isCompactAIChatAttachmentPickerPresented = true
-    }
-
-    @MainActor
-    private func finishAttachmentPickerPresentation() {
-        layoutState.isCompactAIChatAttachmentPickerPresented = false
-    }
-
-    @MainActor
-    private func handleImagePickerResult(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result else { return }
-        let images = urls.compactMap { AIChatAttachmentImageImporter.pendingImage(from: $0) }
-        appendImages(images)
-    }
-
-    @MainActor
-    private func handlePhotoPickerItems(_ items: [PhotosPickerItem]) {
-        guard !items.isEmpty else { return }
-        Task {
-            let images = await AIChatAttachmentImageImporter.pendingImages(from: items)
-            await MainActor.run {
-                selectedPhotoPickerItems = []
-                appendImages(images)
-            }
-        }
-    }
-
-    @MainActor
-    private func handleCameraImage(_ image: UIImage?) {
-        guard let image else { return }
-        appendImages([
-            AIChatAttachmentImageImporter.pendingImage(from: image)
-        ])
-    }
-
-    @MainActor
-    private func appendImages(_ images: [PendingPastedImage]) {
-        guard !images.isEmpty else { return }
-        aiChatState.requestAppendDraftImages(images, draftKey: promptDraftKey)
-        onAttachImages()
     }
 }
 #endif

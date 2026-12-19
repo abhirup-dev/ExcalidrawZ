@@ -11,7 +11,6 @@ import SwiftyAlert
 #if os(macOS)
 import AppKit
 import CoreData
-import LLMKit
 import ChocofordUI
 #elseif os(iOS)
 import UIKit
@@ -22,14 +21,12 @@ struct PaywallModifier: ViewModifier {
     @Environment(Store.self) private var store
     @Environment(AppPreference.self) private var appPreference
     @Environment(\.managedObjectContext) private var viewContext
-    @EnvironmentObject private var llmState: LLMStateObject
     @State private var window: NSWindow?
 
     func body(content: Content) -> some View {
         content
             .bindWindow($window)
             .watch(value: window?.windowNumber, initial: true) { _ in registerHost() }
-            .watch(value: ObjectIdentifier(llmState)) { _ in registerHost() }
             .onDisappear {
                 if let window { PaywallPanelController.shared.unregister(window: window) }
             }
@@ -40,13 +37,11 @@ struct PaywallModifier: ViewModifier {
         let store = store
         let appPreference = appPreference
         let viewContext = viewContext
-        let llmState = llmState
         PaywallPanelController.shared.register(window: window) { actions in
             AnyView(PaywallPanelContent(
                 store: store,
                 appPreference: appPreference,
                 viewContext: viewContext,
-                llmState: llmState,
                 actions: actions
             ))
         }
@@ -80,7 +75,6 @@ private struct PaywallPanelContent: View {
     let store: Store
     let appPreference: AppPreference
     let viewContext: NSManagedObjectContext
-    let llmState: LLMStateObject
     let actions: PaywallPanelController.Actions
 
     var body: some View {
@@ -88,7 +82,6 @@ private struct PaywallPanelContent: View {
             .environment(store)
             .environment(appPreference)
             .environment(\.managedObjectContext, viewContext)
-            .environmentObject(llmState)
             .preferredColorScheme(appPreference.appearance.colorScheme)
             .containerSizeClassInjection()
             .swiftyAlert()

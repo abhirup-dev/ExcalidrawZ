@@ -7,7 +7,6 @@ struct InspectorControlPins: Equatable {
         case library
         case history
         case presentation
-        case aiChat
 
         var id: String { rawValue }
     }

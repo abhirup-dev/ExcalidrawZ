@@ -11,15 +11,6 @@
       }
     },
     {
-      "identity" : "anycodable",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Flight-School/AnyCodable",
-      "state" : {
-        "revision" : "862808b2070cd908cb04f9aafe7de83d35f81b05",
-        "version" : "0.6.7"
-      }
-    },
-    {
       "identity" : "chocofordkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/chocoford/ChocofordKit.git",
@@ -65,24 +56,6 @@
       }
     },
     {
-      "identity" : "llmcore",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/chocoford/LLMCore.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "bb000fff9051f3bf3b6405ed5746daea54a41687"
-      }
-    },
-    {
-      "identity" : "llmkit",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/chocoford/LLMKit.git",
-      "state" : {
-        "branch" : "dev",
-        "revision" : "b12e9c64f6e282fc972362b8a324d934523a72d4"
-      }
-    },
-    {
       "identity" : "microsoft-authentication-library-for-objc",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/AzureAD/microsoft-authentication-library-for-objc",
@@ -98,15 +71,6 @@
       "state" : {
         "revision" : "2849f5323265386e200484b0d0f896e73c3411b9",
         "version" : "6.0.1"
-      }
-    },
-    {
-      "identity" : "openai",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/MacPaw/OpenAI.git",
-      "state" : {
-        "branch" : "main",
-        "revision" : "80e60109ac16f35fa7277fd1352bfc60cfa9a84a"
       }
     },
     {
@@ -164,15 +128,6 @@
       }
     },
     {
-      "identity" : "swift-http-types",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-http-types",
-      "state" : {
-        "revision" : "bff4b6903cdc99dda49649dd52f46c11cfd3ed50",
-        "version" : "1.8.0"
-      }
-    },
-    {
       "identity" : "swift-log",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-log.git",
@@ -188,15 +143,6 @@
       "state" : {
         "revision" : "5f613358148239d0292c0cef674a3c2314737f9e",
         "version" : "2.4.1"
-      }
-    },
-    {
-      "identity" : "swift-openapi-runtime",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/apple/swift-openapi-runtime",
-      "state" : {
-        "revision" : "b9ebb3f06f1dac717156a04f0919ad444cbcf8f5",
-        "version" : "1.13.4"
       }
     },
     {

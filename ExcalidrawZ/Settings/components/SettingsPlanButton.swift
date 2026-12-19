@@ -4,7 +4,6 @@
 //
 
 import SwiftUI
-import LLMKit
 
 #if os(macOS)
 struct SettingsPlanButton: View {
@@ -14,18 +13,9 @@ struct SettingsPlanButton: View {
 #endif
 
     @Environment(Store.self) private var store
-    @EnvironmentObject private var llmState: LLMStateObject
 
     private var plan: SubscriptionItem {
         store.activeSubscriptionItem ?? .free
-    }
-
-    private var creditsText: String? {
-        guard let balance = llmState.creditsInfo?.balance,
-              balance.isFinite, balance > 0 else {
-            return nil
-        }
-        return balance.formatted(.number.precision(.fractionLength(0...2)))
     }
 
     private var validityText: String? {
@@ -67,19 +57,6 @@ struct SettingsPlanButton: View {
 
                     Spacer(minLength: 4)
 
-                    if let creditsText {
-                        HStack(spacing: 4) {
-                            Image(systemName: "bolt.circle")
-                                .accessibilityHidden(true)
-                            Text(creditsText)
-                                .monospacedDigit()
-                        }
-                        .font(.caption.weight(.medium))
-                        .padding(.top, 2)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(localizable: .settingsAIUsageActivityFileCreditsLabel(creditsText)))
-                        .help(String(localizable: .settingsAIUsageActivityFileCreditsLabel(creditsText)))
-                    }
                 }
                 .lineLimit(1)
 

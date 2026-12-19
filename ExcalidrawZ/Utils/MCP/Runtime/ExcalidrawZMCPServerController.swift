@@ -11,7 +11,6 @@ import Combine
 
 enum ExcalidrawMCPServiceMode: String, CaseIterable, Identifiable {
     case basic
-    case optimized
 
     var id: Self { self }
 }
@@ -208,10 +207,6 @@ final class ExcalidrawZMCPServerController {
     }
 
     private static func authorizedServiceMode(_ mode: ExcalidrawMCPServiceMode) -> ExcalidrawMCPServiceMode {
-        guard mode == .optimized,
-              !Store.shared.canUseOptimizedMCPServices else {
-            return mode
-        }
-        return .basic
+        mode
     }
 }

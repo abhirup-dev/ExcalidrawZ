@@ -8,7 +8,6 @@
 import SwiftUI
 
 import ChocofordUI
-import LLMKit
 import Shimmer
 import SFSafeSymbols
 
@@ -40,10 +39,6 @@ extension Paywall {
             .onAppear {
                 isPresented = true
             }
-            .task {
-                guard AIChatPreferences.shared.isAIEnabled else { return }
-                await LLMCreditsRefreshCoordinator.shared.refreshCredits(reason: .paywallAppear)
-            }
             .onDisappear {
                 isPresented = false
             }
@@ -73,16 +68,12 @@ extension Paywall {
 
                 RegularPlansView(
                     selection: $selectedSubscriptionItem,
-                    maxCreditTier: $maxCreditTier,
                     billingPeriod: billingPeriod,
                     plans: displayedPlanCards,
                     activePlan: activeSubscriptionItem,
                     productProvider: { plan in
                         product(for: plan, billingPeriod: billingPeriod)
                         ?? product(for: plan, billingPeriod: .monthly)
-                    },
-                    maxCreditTierChangeHandler: { tier in
-                        selectMaxPlan(creditTier: tier)
                     }
                 )
 
@@ -162,8 +153,6 @@ extension Paywall {
         VStack(spacing: 12) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    aiUsageSettingsButton()
-
                     Spacer(minLength: 0)
 
 #if APP_STORE
@@ -175,8 +164,6 @@ extension Paywall {
 
                 VStack(spacing: 8) {
                     HStack(spacing: 12) {
-                        aiUsageSettingsButton()
-
 #if APP_STORE
                         restorePurchasesButton()
 #endif

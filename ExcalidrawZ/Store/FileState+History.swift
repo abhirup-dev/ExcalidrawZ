@@ -119,7 +119,7 @@ extension FileState {
                 )
 
             case .temporaryFile, nil:
-                throw AIChatEditError.unsupportedFile
+                throw FileHistoryRestoreError.unsupportedFile
         }
     }
 
@@ -152,6 +152,17 @@ extension FileState {
             checkpoint.source = FileCheckpointSource.restorePost.rawValue
             context.insert(checkpoint)
             try context.save()
+        }
+    }
+}
+
+enum FileHistoryRestoreError: LocalizedError {
+    case unsupportedFile
+
+    var errorDescription: String? {
+        switch self {
+            case .unsupportedFile:
+                "Restoring history is not supported for temporary files."
         }
     }
 }

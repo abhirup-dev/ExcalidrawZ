@@ -289,23 +289,7 @@ class Store {
         lastEntitlementRefreshAt = now
         logger.info("[Store] refresh entitlements reason=\(reason.rawValue) force=\(force)")
 
-        let previousPlanIDs = purchasedPlans.map(\.id)
-        let previousMembershipIDs = purchasedMemberships.map(\.id)
-        let previousExpirationDate = activePlanExpirationDate
-
         await loadCustomerProductStatus(reason: reason)
-
-#if APP_STORE
-        let entitlementChanged =
-            previousPlanIDs != purchasedPlans.map(\.id) ||
-            previousMembershipIDs != purchasedMemberships.map(\.id) ||
-            previousExpirationDate != activePlanExpirationDate
-        await LLMCreditsRefreshCoordinator.shared.handleStoreKitEntitlementRefresh(
-            reason: reason,
-            force: force,
-            entitlementChanged: entitlementChanged
-        )
-#endif
 
         isRefreshingEntitlements = false
 

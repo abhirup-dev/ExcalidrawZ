@@ -256,21 +256,6 @@ extension WhatsNewView {
                                 .resizable()
                                 .symbolRenderingMode(.hierarchical)
                         }
-
-                        WhatsNewFeatureRow(
-                            title: .localizable(.whatsNewAIProposalCanvasTitle),
-                            description: .localizable(.whatsNewAIProposalCanvasDescription),
-                        ) {
-                            if #available(macOS 26.1, iOS 26.1, *) {
-                                Image(systemName: "rectangle.badge.sparkles")
-                                    .resizable()
-                                    .symbolRenderingMode(.hierarchical)
-                            } else {
-                                Image(systemSymbol: .sparkle)
-                                    .resizable()
-                                    .symbolRenderingMode(.hierarchical)
-                            }
-                        }
 #endif
                     }
 #if os(iOS)
@@ -284,33 +269,9 @@ extension WhatsNewView {
                                 .resizable()
                                 .symbolRenderingMode(.hierarchical)
                         }
-
-                        WhatsNewFeatureRow(
-                            title: .localizable(.whatsNewAIProposalCanvasTitle),
-                            description: .localizable(.whatsNewAIProposalCanvasDescription),
-                        ) {
-                            if #available(macOS 26.1, iOS 26.1, *) {
-                                Image(systemName: "rectangle.badge.sparkles")
-                                    .resizable()
-                                    .symbolRenderingMode(.hierarchical)
-                            } else {
-                                Image(systemSymbol: .sparkle)
-                                    .resizable()
-                                    .symbolRenderingMode(.hierarchical)
-                            }
-                        }
                     }
 #endif
                     WhatsNewVersionSection(version: "v2.0.0") {
-                        WhatsNewFeatureRow(
-                            title: .localizable(.whatsNewAIForExcalidrawZTitle),
-                            description: .localizable(.whatsNewAIForExcalidrawZDescription),
-                        ) {
-                            Image(systemSymbol: .sparkles)
-                                .resizable()
-                                .foregroundStyle(AIAppearancePalette.foregroundGradient)
-                        }
-
                         WhatsNewFeatureRow(
                             title: .localizable(.whatsNewUpdatedSubscriptionPlansTitle),
                             description: .localizable(.whatsNewUpdatedSubscriptionPlansDescription),

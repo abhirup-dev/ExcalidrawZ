@@ -18,20 +18,13 @@ struct MathInputSheetViewModifier: ViewModifier {
     @Environment(\.alertToast) private var alertToast
     @Environment(FileState.self) private var fileState
     @Environment(CanvasPreferencesState.self) private var canvasPreferencesState
-    @Bindable private var paywallPresentation = PaywallPresentationState.shared
 
     @Binding var isPresented: Bool
-    @State private var restoredSnapshot: MathInputSheetSnapshot?
-    @State private var shouldRestoreAfterPaywall = false
-    @State private var paywallPresentationTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
-            .sheet(isPresented: $isPresented, onDismiss: handleMathInputSheetDismiss) {
-                MathInputSheetView(
-                    restoredSnapshot: restoredSnapshot,
-                    onAIInsufficientCredits: handleAIInsufficientCredits
-                ) { renderedSVG in
+            .sheet(isPresented: $isPresented) {
+                MathInputSheetView { renderedSVG in
                     LatexMathSVGRenderer.debugPrintSVGBeforeInsert(renderedSVG.svg, source: "toolbar")
                     Task {
                         do {
@@ -57,59 +50,14 @@ struct MathInputSheetViewModifier: ViewModifier {
                     )
                 }
             }
-            .watch(value: paywallPresentation.isPresented) { isPaywallPresented in
-                guard !isPaywallPresented,
-                      shouldRestoreAfterPaywall,
-                      restoredSnapshot != nil else {
-                    return
-                }
-
-                shouldRestoreAfterPaywall = false
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 250_000_000)
-                    isPresented = true
-                }
-            }
-            .onDisappear {
-                paywallPresentationTask?.cancel()
-            }
-    }
-
-    private func handleAIInsufficientCredits(_ snapshot: MathInputSheetSnapshot) {
-        restoredSnapshot = snapshot
-        shouldRestoreAfterPaywall = true
-        copyMathInputTextToClipboard(snapshot.clipboardText)
-        isPresented = false
-
-        paywallPresentationTask?.cancel()
-        paywallPresentationTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard shouldRestoreAfterPaywall else {
-                return
-            }
-            Store.shared.togglePaywall(reason: .aiInsufficientCredits)
-        }
-    }
-
-    private func handleMathInputSheetDismiss() {
-        guard !shouldRestoreAfterPaywall,
-              !paywallPresentation.isPresented else {
-            return
-        }
-        restoredSnapshot = nil
     }
 }
 
 struct MathImageEditSheetViewModifier: ViewModifier {
     @Environment(CanvasPreferencesState.self) private var canvasPreferencesState
-    @Bindable private var paywallPresentation = PaywallPresentationState.shared
 
     @Bindable var coordinator: ExcalidrawCore
     var onError: (Error) -> Void
-    @State private var restoredSnapshot: MathInputSheetSnapshot?
-    @State private var restoredEditRequest: ExcalidrawCore.MathImageEditRequest?
-    @State private var shouldRestoreAfterPaywall = false
-    @State private var paywallPresentationTask: Task<Void, Never>?
 
     private var editRequest: Binding<ExcalidrawCore.MathImageEditRequest?> {
         Binding {
@@ -123,15 +71,11 @@ struct MathImageEditSheetViewModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: editRequest, onDismiss: handleMathEditSheetDismiss) { request in
+            .sheet(item: editRequest) { request in
                 MathInputSheetView(
                     mode: .edit,
                     initialLatex: request.initialLatex,
-                    initialSVGColor: request.preferredSVGColor ?? "#1e1e1e",
-                    restoredSnapshot: restoredSnapshot,
-                    onAIInsufficientCredits: { snapshot in
-                        handleAIInsufficientCredits(snapshot, editRequest: request)
-                    }
+                    initialSVGColor: request.preferredSVGColor ?? "#1e1e1e"
                 ) { renderedSVG in
                     LatexMathSVGRenderer.debugPrintSVGBeforeInsert(renderedSVG.svg, source: "edit_math")
                     Task {
@@ -159,51 +103,6 @@ struct MathImageEditSheetViewModifier: ViewModifier {
                     )
                 }
             }
-            .watch(value: paywallPresentation.isPresented) { isPaywallPresented in
-                guard !isPaywallPresented,
-                      shouldRestoreAfterPaywall,
-                      let editRequest = restoredEditRequest else {
-                    return
-                }
-
-                shouldRestoreAfterPaywall = false
-                Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: 250_000_000)
-                    coordinator.requestMathImageEdit(editRequest)
-                }
-            }
-            .onDisappear {
-                paywallPresentationTask?.cancel()
-            }
-    }
-
-    private func handleAIInsufficientCredits(
-        _ snapshot: MathInputSheetSnapshot,
-        editRequest: ExcalidrawCore.MathImageEditRequest
-    ) {
-        restoredSnapshot = snapshot
-        restoredEditRequest = editRequest
-        shouldRestoreAfterPaywall = true
-        copyMathInputTextToClipboard(snapshot.clipboardText)
-        coordinator.clearMathImageEditRequest()
-
-        paywallPresentationTask?.cancel()
-        paywallPresentationTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard shouldRestoreAfterPaywall else {
-                return
-            }
-            Store.shared.togglePaywall(reason: .aiInsufficientCredits)
-        }
-    }
-
-    private func handleMathEditSheetDismiss() {
-        guard !shouldRestoreAfterPaywall,
-              !paywallPresentation.isPresented else {
-            return
-        }
-        restoredSnapshot = nil
-        restoredEditRequest = nil
     }
 }
 

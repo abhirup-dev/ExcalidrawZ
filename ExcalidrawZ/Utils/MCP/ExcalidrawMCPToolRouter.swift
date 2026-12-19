@@ -103,50 +103,19 @@ actor ExcalidrawMCPToolRouter {
         }
 
         let arguments = object["arguments"]?.objectValue ?? [:]
-        let result: ExcalidrawMCPToolResult
-        switch await effectiveServiceMode() {
-            case .basic:
-                result = try await makeUpstreamToolHandler().callTool(
-                    name: name,
-                    arguments: arguments
-                )
-            case .optimized:
-                result = try await makeOptimizedToolHandler().callTool(
-                    name: name,
-                    arguments: arguments
-                )
-        }
+        let result = try await makeUpstreamToolHandler().callTool(
+            name: name,
+            arguments: arguments
+        )
         return result.jsonValue
     }
 
     private func toolsForCurrentMode() async -> [ExcalidrawMCPTool] {
-        switch await effectiveServiceMode() {
-            case .basic:
-                return ExcalidrawMCPUpstreamToolCatalog.tools
-            case .optimized:
-                return ExcalidrawMCPOptimizedToolCatalog.tools
-        }
+        ExcalidrawMCPUpstreamToolCatalog.tools
     }
 
     private func instructionsForCurrentMode() async -> String {
-        switch await effectiveServiceMode() {
-            case .basic:
-                return "Use read_me first, then create_view with Excalidraw elements JSON."
-            case .optimized:
-                return ExcalidrawMCPOptimizedContract.instructions
-        }
-    }
-
-    private func effectiveServiceMode() async -> ExcalidrawMCPServiceMode {
-        guard serviceMode == .optimized else {
-            return serviceMode
-        }
-
-        let canUseOptimizedMCPServices = await MainActor.run {
-            Store.shared.canUseOptimizedMCPServices
-        }
-
-        return canUseOptimizedMCPServices ? .optimized : .basic
+        "Use read_me first, then create_view with Excalidraw elements JSON."
     }
 
     private func makeUpstreamToolHandler() -> ExcalidrawMCPUpstreamToolHandler {
@@ -185,89 +154,6 @@ actor ExcalidrawMCPToolRouter {
         )
     }
 
-    private func makeOptimizedToolHandler() -> ExcalidrawMCPOptimizedToolHandler {
-        let converter = elementConverter
-        return ExcalidrawMCPOptimizedToolHandler(
-            convertRawElements: { elements in
-                guard let converter else {
-                    throw MCPJSONRPCError.internalError("MCP element converter is unavailable.")
-                }
-                return try await converter(elements)
-            },
-            publishDiagram: { [store] elements, sourceElementCount, viewportUpdate, clientUpdateID in
-                try await ExcalidrawMCPAppBridge.shared.ensureOptimizedUpdateViewAllowed()
-                let session = try await store.publishSession(
-                    elements: elements,
-                    sourceElementCount: sourceElementCount,
-                    viewportUpdate: viewportUpdate,
-                    notifiesUpdateHandler: false
-                )
-                let applyResult = try await ExcalidrawMCPAppBridge.shared.apply(
-                    session,
-                    clientUpdateID: clientUpdateID
-                )
-                return ExcalidrawMCPOptimizedToolHandler.PublishedDiagram(
-                    appPreCheckpointID: applyResult.preCheckpointID?.uuidString,
-                    appPostCheckpointID: applyResult.postCheckpointID?.uuidString,
-                    appCheckpointWarning: applyResult.checkpointWarning
-                )
-            },
-            readCheckpointElements: { [store] id in
-                await store.checkpoint(id: id)?.elements
-            },
-            getAppContext: {
-                await ExcalidrawMCPAppBridge.shared.optimizedAppContext()
-            },
-            getCurrentFile: {
-                await ExcalidrawMCPAppBridge.shared.optimizedCurrentFile()
-            },
-            listGroups: {
-                try await ExcalidrawMCPAppBridge.shared.optimizedListGroups()
-            },
-            listLocalFolders: {
-                try await ExcalidrawMCPAppBridge.shared.optimizedListLocalFolders()
-            },
-            listLocalFiles: { folderID, deep, limit in
-                try await ExcalidrawMCPAppBridge.shared.optimizedListLocalFiles(
-                    folderID: folderID,
-                    deep: deep,
-                    limit: limit
-                )
-            },
-            readView: { options in
-                try await ExcalidrawMCPAppBridge.shared.optimizedReadView(
-                    options: options
-                )
-            },
-            createFile: { name, groupID in
-                try await ExcalidrawMCPAppBridge.shared.optimizedCreateFile(
-                    name: name,
-                    groupID: groupID
-                )
-            },
-            createLocalFile: { name, localFolderID in
-                try await ExcalidrawMCPAppBridge.shared.optimizedCreateLocalFile(
-                    name: name,
-                    localFolderID: localFolderID
-                )
-            },
-            openFile: { fileID in
-                try await ExcalidrawMCPAppBridge.shared.optimizedOpenFile(
-                    fileID: fileID
-                )
-            },
-            openLocalFile: { fileURL in
-                try await ExcalidrawMCPAppBridge.shared.optimizedOpenLocalFile(
-                    fileURL: fileURL
-                )
-            },
-            setCanvasPreferences: { update in
-                try await ExcalidrawMCPAppBridge.shared.optimizedSetCanvasPreferences(
-                    update
-                )
-            }
-        )
-    }
 }
 
 private extension MCPJSONValue {

@@ -29,16 +29,9 @@ import Combine
 final class SettingsRouter {
     @MainActor static let shared = SettingsRouter()
 
-    enum AISettingsRoute {
-        case usage
-        case settings
-        case mcp
-    }
-
     /// Tab to switch to the next time `SettingsView` appears or this value
     /// changes. Cleared by `SettingsView` after consumption.
     var pendingRoute: SettingsView.Route?
-    var pendingAISettingsRoute: AISettingsRoute?
 #if os(iOS)
     var iOSSettingsPresentationRequestID = 0
 #endif
@@ -62,10 +55,5 @@ final class SettingsRouter {
             NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
         }
 #endif
-    }
-
-    func requestOpenAIUsage() {
-        pendingAISettingsRoute = .usage
-        requestOpen(.ai)
     }
 }

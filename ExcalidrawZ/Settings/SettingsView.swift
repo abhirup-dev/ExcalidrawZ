@@ -16,7 +16,6 @@ struct SettingsView: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.containerVerticalSizeClass) private var containerVerticalSizeClass
     @Environment(\.dismiss) private var dismiss
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
 
     /// App-level deep-link bus — see `SettingsRouter` for the rationale on
     /// why this isn't `LayoutState`.
@@ -60,14 +59,6 @@ struct SettingsView: View {
             }
     }
 
-#if os(iOS)
-    private var showsCompactIOSCreditsButton: Bool {
-        containerHorizontalSizeClass == .compact &&
-        aiChatPreferences.isAIEnabled &&
-        AIChatAvailability.isAvailable
-    }
-
-#endif
     
     private func content() -> AnyView {
 #if os(iOS)
@@ -172,14 +163,6 @@ struct SettingsView: View {
                     }
                 }
             }
-
-            if showsCompactIOSCreditsButton {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AICreditsToolbarButton {
-                        onUpgrade(.manaully)
-                    }
-                }
-            }
         }
 #endif
     }
@@ -215,11 +198,11 @@ struct SettingsView: View {
                 SecuritySettingsView()
             case .cloudStorage:
                 CloudStorageSettingsView()
-            case .ai:
+            case .mcp:
 #if os(iOS)
-                AISettingsView(onUpgrade: onUpgrade)
+                MCPSettingsView(onUpgrade: onUpgrade)
 #else
-                AISettingsView()
+                MCPSettingsView()
 #endif
 #if os(macOS)
             case .fonts:
@@ -247,7 +230,7 @@ extension SettingsView {
         case backups
         case security
         case cloudStorage
-        case ai
+        case mcp
 #if os(macOS)
         case fonts
 #elseif os(iOS)
@@ -274,9 +257,8 @@ extension SettingsView {
                     return .localizable(.settingsSecurityName)
                 case .cloudStorage:
                     return .localizable(.cloudStorageConnectedAccounts)
-                case .ai:
-                    // TODO: localize once a key is added.
-                    return "AI"
+                case .mcp:
+                    return "MCP"
 #if os(macOS)
                 case .fonts:
                     return .localizable(.settingsFontsName)
@@ -307,8 +289,8 @@ extension SettingsView {
                     return .lockShield
                 case .cloudStorage:
                     return .externaldriveConnectedToLineBelow
-                case .ai:
-                    return .sparkles
+                case .mcp:
+                    return .serverRack
 #if os(macOS)
                 case .fonts:
                     return .textformat
@@ -333,7 +315,7 @@ extension SettingsView {
                 case .backups: "backups"
                 case .security: "security"
                 case .cloudStorage: "cloudStorage"
-                case .ai: "ai"
+                case .mcp: "mcp"
 #if os(macOS)
                 case .fonts: "fonts"
 #elseif os(iOS)

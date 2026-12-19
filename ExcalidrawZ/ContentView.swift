@@ -14,25 +14,13 @@ import ChocofordUI
 import ChocofordEssentials
 import SwiftyAlert
 import SFSafeSymbols
-import LLMKit
 
 struct ContentView: View {
     @Environment(\.managedObjectContext) var viewContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppPreference.self) var appPreference
-    /// Pulled from the app-level environment (see `ExcalidrawZApp`).
-    /// Both are needed here because we trigger conversation
-    /// pre-selection on every active-file change (see the
-    /// `.task(id:)` below) — the inspector / island panels then just
-    /// read the already-pinned `aiChatConversationID` instead of
-    /// each having to refresh on appear.
-    @Bindable private var inferenceSessions = AIChatInferenceSessions.shared
-    @Bindable private var inferenceBilling = AIInferenceBillingState.shared
-    private var activeLLMState: LLMStateObject { inferenceSessions.session(for: fileState.aiChatConversationID).state }
-    @Environment(AIChatState.self) private var aiChatState
     @Environment(LockedContentStateStore.self) private var lockedContentState
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
     @Bindable private var cloudStorageConnections = CloudStorageConnectionStore.shared
 #if os(macOS)
     @Bindable private var applicationTerminationPresentation = ApplicationTerminationPresentationCoordinator.shared
@@ -64,7 +52,6 @@ struct ContentView: View {
     
     var body: some View {
         content()
-            .modifier(AIChatInferenceEnvironment())
             .navigationTitle("")
             .modifier(PrintModifier())
             .modifier(WhatsNewSheetViewModifier())
@@ -82,7 +69,6 @@ struct ContentView: View {
             .modifier(DragStateModifier())
             .modifier(StartupSyncModifier())
             .modifier(CoreDataMigrationModifier())
-            .modifier(ActiveFileSwitchBlockedToastModifier(fileState: fileState))
             .environment(fileState)
             .environment(exportState)
             .environment(layoutState)
@@ -142,15 +128,6 @@ struct ContentView: View {
                     layoutState.isInspectorPresented = false
                 }
             }
-            .watch(value: aiChatPreferences.isAIEnabled) { isEnabled in
-                if isEnabled {
-                    Task {
-                        await activeLLMState.refreshConversations()
-                    }
-                } else {
-                    cancelActiveAIGenerationForDisabledAI()
-                }
-            }
             .watch(value: colorScheme) { newValue in
                 FileCoverCacheCoordinator.shared.scheduleRecentCoverPrewarm(colorScheme: newValue)
             }
@@ -162,22 +139,6 @@ struct ContentView: View {
             .task(id: connectedCloudStorageLocationIDs) {
                 await fileState.reconcileCloudStorageLocations(
                     connectedCloudStorageLocationIDs
-                )
-            }
-            // Pre-select the chat conversation tied to the active file
-            // without restoring the full LLM conversation cache. The id-based
-            // `.task` fires on first appear and on every subsequent change;
-            // AI surfaces restore message content lazily when they appear.
-            // This keeps file transitions away from historical attachment IO.
-            .task(id: fileState.currentActiveFile?.id) {
-                let activeFileID = fileState.currentActiveFile?.id
-                if activeFileID != nil {
-                    try? await Task.sleep(nanoseconds: 350_000_000)
-                    guard !Task.isCancelled,
-                          fileState.currentActiveFile?.id == activeFileID else { return }
-                }
-                await aiChatState.loadConversationForActiveFile(
-                    fileState: fileState
                 )
             }
             .withContainerSize()
@@ -255,17 +216,6 @@ struct ContentView: View {
     private func handleToggleInspector(_ notification: Notification) {
         guard window?.isKeyWindow == true else { return }
         layoutState.toggleInspector()
-    }
-
-    @MainActor
-    private func cancelActiveAIGenerationForDisabledAI() {
-        if let conversationID = fileState.aiChatConversationID {
-            activeLLMState.cancelGeneration(conversationID: conversationID)
-            aiChatState.markGenerationCancelled(conversationID: conversationID)
-            aiChatState.unmarkCompacting(conversationID: conversationID)
-        }
-        aiChatState.pendingQueue.removeAll()
-        aiChatState.cancelEditing(conversationID: fileState.aiChatConversationID)
     }
     
     // Check if it is first launch by checking the files count.
@@ -372,31 +322,6 @@ private struct ApplicationTerminationSheet: View {
     }
 }
 #endif
-
-private struct ActiveFileSwitchBlockedToastModifier: ViewModifier {
-    @Environment(\.alertToast) private var alertToast
-    @Bindable var fileState: FileState
-
-    func body(content: Content) -> some View {
-        content
-            .watch(value: fileState.activeFileSwitchBlockedToken) { _ in
-                showToast()
-            }
-    }
-
-    private func showToast() {
-        switch fileState.activeFileSwitchBlockedReason {
-            case .aiGenerationInProgress:
-                alertToast(.init(
-                    displayMode: .hud,
-                    type: .regular,
-                    title: String(localizable: .aiChatActiveFileSwitchBlockedToastTitle)
-                ))
-            case nil:
-                break
-        }
-    }
-}
 
 #if DEBUG
 //struct ContentView_Previews: PreviewProvider {

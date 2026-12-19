@@ -103,20 +103,7 @@ struct TemporaryGroupMenuItems: View {
                             ?? newFile.objectID.uriRepresentation().absoluteString
                     }
                     if let newFileScopeID {
-                        do {
-                            let oldScope = AIConversationFileScope(kind: .temporaryFile, id: file.absoluteString)
-                            let newScope = AIConversationFileScope(kind: .libraryFile, id: newFileScopeID)
-                            try await PersistenceController.shared.aiConversationRepository.rebindConversations(
-                                from: oldScope,
-                                to: newScope
-                            )
-                            await AIChatPreferences.shared.rebindFileAccessOverride(
-                                from: oldScope,
-                                to: newScope
-                            )
-                        } catch {
-                            temporaryGroupMenuLogger.warning("Failed to rebind AI conversations for saved temporary file: \(error)")
-                        }
+                        MCPFileAccessGuard.rebindLegacyTemporaryFileOverride(from: file, toLibraryFileScopeID: newFileScopeID)
                     }
                     if file == currentFileURL {
                         currentTemporaryFileID = newFileID

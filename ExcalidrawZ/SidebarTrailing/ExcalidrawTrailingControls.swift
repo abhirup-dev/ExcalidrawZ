@@ -20,7 +20,6 @@ struct ExcalidrawTrailingControls: View {
     @Environment(AppPreference.self) private var appPreference
     @Environment(LayoutState.self) private var layoutState
     @Environment(FileState.self) private var fileState
-    @Bindable private var aiChatPreferences = AIChatPreferences.shared
     @AppStorage(FloatingInspectorMetrics.widthStorageKey) private var floatingInspectorWidth = FloatingInspectorMetrics.defaultWidth
     @AppStorage(InspectorControlPins.storageKey) private var controlPinsData = Data()
     @AppStorage(InspectorControlPins.expandedStorageKey) private var areUnpinnedControlsExpanded = false
@@ -39,7 +38,6 @@ struct ExcalidrawTrailingControls: View {
 
     private var visibleControls: [InspectorControlPins.Control] {
         let presentedControls = Set(InspectorControlPins.Control.allCases.filter { control in
-            (control == .aiChat && layoutState.isAIChatIslandMode) ||
             (layoutState.isInspectorPresented && layoutState.activeInspectorTab == control.tab)
         })
         return controlPins.visibleControls(
@@ -160,24 +158,6 @@ struct ExcalidrawTrailingControls: View {
         }
     }
 
-    private var shouldOpenAIChatAsIsland: Bool {
-        isCompactIOS &&
-        AIChatAvailability.isAvailable &&
-        aiChatPreferences.isAIEnabled &&
-        !fileState.currentActiveFileIsInTrash
-    }
-
-    private func toggleAIChatPresentation() {
-        if layoutState.isAIChatIslandMode {
-            layoutState.isAIChatIslandMode = false
-        } else if shouldOpenAIChatAsIsland {
-            layoutState.isInspectorPresented = false
-            layoutState.enterAIChatIsland()
-        } else {
-            layoutState.toggleInspector(.aiChat)
-        }
-    }
-
     var body: some View {
         if shouldShowControls {
             VStack(alignment: .center, spacing: controlSpacing) {
@@ -263,8 +243,7 @@ struct ExcalidrawTrailingControls: View {
             tab: control.tab,
             icon: control.icon,
             title: control.title,
-            isDisabled: isDisabled(tab: control.tab),
-            action: control == .aiChat ? toggleAIChatPresentation : nil
+            isDisabled: isDisabled(tab: control.tab)
         )
         .contextMenu {
             Button {
@@ -356,9 +335,6 @@ private struct InspectorTabButton: View {
     var action: (() -> Void)?
 
     private var isActive: Bool {
-        if tab == .aiChat, layoutState.isAIChatIslandMode {
-            return true
-        }
         return layoutState.isInspectorPresented && layoutState.activeInspectorTab == tab
     }
 
@@ -423,7 +399,6 @@ private extension InspectorControlPins.Control {
             case .library: .library
             case .history: .history
             case .presentation: .presentation
-            case .aiChat: .aiChat
         }
     }
 
@@ -434,7 +409,6 @@ private extension InspectorControlPins.Control {
             case .library: .book
             case .history: .clockArrowCirclepath
             case .presentation: .play
-            case .aiChat: .sparkles
         }
     }
 
@@ -445,7 +419,6 @@ private extension InspectorControlPins.Control {
             case .library: String(localizable: .librariesTitle)
             case .history: String(localizable: .checkpoints)
             case .presentation: String(localizable: .presentationTitle)
-            case .aiChat: "AI Chat"
         }
     }
 }

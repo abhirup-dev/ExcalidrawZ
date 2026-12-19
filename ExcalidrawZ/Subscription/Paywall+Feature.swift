@@ -21,8 +21,6 @@ extension Paywall {
             switch id {
                 case Self.basicMCPServices.id:
                     .basic
-                case Self.optimizedMCPServices.id:
-                    .optimized
                 default:
                     nil
             }
@@ -46,25 +44,14 @@ extension Paywall {
             id: "complete-canvas-workspace",
             symbol: .pencilTipCropCircle,
             title: String(localizable: .paywallFeatureDrawTitle),
-            subtitle: String(localizable: .paywallFeatureDrawMessage),
-            badge: AIChatAvailability.isAvailable && !ExcalidrawZMCPServerController.isAvailable
-                ? String(localizable: .aiServiceBYOK) : nil
+            subtitle: String(localizable: .paywallFeatureDrawMessage)
         )
 
         static let basicMCPServices = Feature(
             id: "basic-mcp-services",
             symbol: .serverRack,
             title: String(localizable: .paywallFeatureMCPTitle),
-            subtitle: String(localizable: .paywallFeatureMCPMessage),
-            badge: AIChatAvailability.isAvailable ? String(localizable: .aiServiceBYOK) : nil
-        )
-
-        static let optimizedMCPServices = Feature(
-            id: "optimized-mcp-services",
-            symbol: .sparkles,
-            title: String(localizable: .paywallFeatureOptimizedMCPTitle),
-            subtitle: String(localizable: .paywallFeatureOptimizedMCPMessage),
-            badge: AIChatAvailability.isAvailable ? String(localizable: .aiBYOKOptimizedFeatureTitle) : nil
+            subtitle: String(localizable: .paywallFeatureMCPMessage)
         )
 
         static let unlimitedCollaborationTools = Feature(
@@ -79,36 +66,6 @@ extension Paywall {
             symbol: .rectangleStack,
             title: String(localizable: .paywallFeaturePresentationTitle),
             subtitle: String(localizable: .paywallFeaturePresentationMessage)
-        )
-
-        static let optimizedBYOK = Feature(
-            id: "optimized-byok",
-            symbol: .key,
-            title: String(localizable: .aiBYOKOptimizedFeatureTitle),
-            subtitle: String(localizable: .paywallFeatureOptimizedBYOKMessage)
-        )
-
-        static let proAICredits = Feature(
-            id: "pro-ai-credits-500",
-            symbol: .sparkles,
-            title: String(localizable: .paywallFeatureAICreditsTitle(500)),
-            subtitle: String(localizable: .paywallFeatureProAICreditsMessage)
-        )
-
-        static func maxAICredits(_ credits: Int) -> Feature {
-            Feature(
-                id: "max-ai-credits-\(credits)",
-                symbol: .sparkles,
-                title: String(localizable: .paywallFeatureAICreditsTitle(credits)),
-                subtitle: String(localizable: .paywallFeatureMaxAICreditsMessage)
-            )
-        }
-
-        static let extraHighModelCapability = Feature(
-            id: "extra-high-model-capability",
-            symbol: .brainHeadProfile,
-            title: String(localizable: .paywallFeatureMaxExtraHighModelCapabilityTitle),
-            subtitle: String(localizable: .paywallFeatureMaxExtraHighModelCapabilityMessage)
         )
     }
 }

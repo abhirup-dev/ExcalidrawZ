@@ -56,7 +56,7 @@ final class ExcalidrawMCPAppBridge {
         case appContextUnavailable
         case targetGroupUnavailable
         case createdFileUnavailable
-        case aiGenerationInProgress
+        case activeFileChangeRejected
         case canvasUnavailable
         case fileLoadTimedOut
         case unsupportedActiveFile(String)
@@ -77,8 +77,8 @@ final class ExcalidrawMCPAppBridge {
                     "No library group is available for the MCP drawing."
                 case .createdFileUnavailable:
                     "The new MCP drawing file could not be loaded from persistence."
-                case .aiGenerationInProgress:
-                    "ExcalidrawZ is generating another AI response. Stop it before using MCP drawing tools."
+                case .activeFileChangeRejected:
+                    "ExcalidrawZ could not switch to the MCP target file."
                 case .canvasUnavailable:
                     "The Excalidraw canvas is not ready. Open a drawing window before using MCP drawing tools."
                 case .fileLoadTimedOut:
@@ -86,7 +86,7 @@ final class ExcalidrawMCPAppBridge {
                 case .unsupportedActiveFile(let reason):
                     "The current file cannot be modified by MCP: \(reason)"
                 case .currentFileAccessDenied:
-                    AIFileAccessStatusMessage.protectedContentAccessDenied
+                    MCPFileAccessGuard.accessDeniedMessage
                 case .fileNotFound(let id):
                     "File not found: \(id)"
                 case .groupNotFound(let id):
@@ -153,10 +153,6 @@ final class ExcalidrawMCPAppBridge {
         guard let fileState else {
             throw BridgeError.appContextUnavailable
         }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        syncCoordinatorRegistry(fileState: fileState)
 
         if let createFileIfNeeded,
            fileState.currentActiveFile == nil || createFileIfNeeded.hasExplicitTarget {
@@ -246,278 +242,10 @@ final class ExcalidrawMCPAppBridge {
         return result
     }
 
-    func optimizedAppContext() async -> MCPJSONValue {
-        guard let fileState else {
-            return .object([
-                "serviceMode": .string(ExcalidrawMCPServiceMode.optimized.rawValue),
-                "app": appInfo(),
-                "ready": .bool(false),
-                "message": .string("ExcalidrawZ is not ready. Open the app window before using Optimized MCP.")
-            ])
-        }
-        syncCoordinatorRegistry(fileState: fileState)
 
-        let activeFile = fileState.currentActiveFile
-        let allowsFileAccess = AIChatPreferences.shared.allowsFileAccess(for: activeFile)
-        let lockedContentAllowsRead = await LockedContentAIGuard.canAIRead(activeFile: activeFile)
-        let canReadCurrentFile = activeFile != nil && allowsFileAccess && lockedContentAllowsRead
-        let canUpdateView = canUpdateView(
-            activeFile: activeFile,
-            canReadCurrentFile: canReadCurrentFile
-        )
-        let canvasTarget = canvasTarget(for: activeFile)
-        let coordinator = ExcalidrawCoordinatorRegistry.shared.coordinator(for: canvasTarget)
-        let canvasPreferences = await currentCanvasPreferencesValue(
-            for: coordinator,
-            canReadCurrentFile: canReadCurrentFile
-        )
-        let loadedFileID = coordinator?.documentSyncController.currentLoadedFileID
-        let loadedFileMatchesCurrentFile = activeFile.map { $0.id == loadedFileID } ?? false
-        let localFolder = await currentLocalFolder(for: activeFile)
 
-        return .object([
-            "serviceMode": .string(ExcalidrawMCPServiceMode.optimized.rawValue),
-            "app": appInfo(),
-            "ready": .bool(true),
-            "currentFile": currentFileInfo(
-                activeFile,
-                allowsFileAccess: allowsFileAccess,
-                lockedContentAllowsRead: lockedContentAllowsRead,
-                canReadCurrentFile: canReadCurrentFile,
-                canUpdateView: canUpdateView,
-                activeGroup: fileState.currentActiveGroup,
-                localFolder: localFolder
-            ),
-            "canvas": .object([
-                "target": .string(canvasTarget.rawValue),
-                "isReady": .bool(coordinator != nil && coordinator?.isLoading != true),
-                "loadedFileId": optionalString(loadedFileMatchesCurrentFile ? loadedFileID : nil),
-                "loadedFileMatchesCurrentFile": .bool(loadedFileMatchesCurrentFile),
-                "preferences": canvasPreferences
-            ])
-        ])
-    }
 
-    func optimizedCurrentFile() async -> MCPJSONValue {
-        guard let fileState else {
-            return .object([
-                "ready": .bool(false),
-                "currentFile": .object([
-                    "isOpen": .bool(false),
-                    "canReadContent": .bool(false),
-                    "canUpdateView": .bool(false),
-                    "message": .string("ExcalidrawZ is not ready. Open the app window before using MCP drawing tools.")
-                ])
-            ])
-        }
-        syncCoordinatorRegistry(fileState: fileState)
 
-        let activeFile = fileState.currentActiveFile
-        let allowsFileAccess = AIChatPreferences.shared.allowsFileAccess(for: activeFile)
-        let lockedContentAllowsRead = await LockedContentAIGuard.canAIRead(activeFile: activeFile)
-        let canReadCurrentFile = activeFile != nil && allowsFileAccess && lockedContentAllowsRead
-        let canUpdateView = canUpdateView(
-            activeFile: activeFile,
-            canReadCurrentFile: canReadCurrentFile
-        )
-        let canvasTarget = canvasTarget(for: activeFile)
-        let coordinator = ExcalidrawCoordinatorRegistry.shared.coordinator(for: canvasTarget)
-        let loadedFileID = coordinator?.documentSyncController.currentLoadedFileID
-        let loadedFileMatchesCurrentFile = activeFile.map { $0.id == loadedFileID } ?? false
-        let localFolder = await currentLocalFolder(for: activeFile)
-
-        return .object([
-            "ready": .bool(true),
-            "currentFile": currentFileInfo(
-                activeFile,
-                allowsFileAccess: allowsFileAccess,
-                lockedContentAllowsRead: lockedContentAllowsRead,
-                canReadCurrentFile: canReadCurrentFile,
-                canUpdateView: canUpdateView,
-                activeGroup: fileState.currentActiveGroup,
-                localFolder: localFolder
-            ),
-            "canvas": .object([
-                "target": .string(canvasTarget.rawValue),
-                "isReady": .bool(coordinator != nil && coordinator?.isLoading != true),
-                "loadedFileId": optionalString(loadedFileMatchesCurrentFile ? loadedFileID : nil),
-                "loadedFileMatchesCurrentFile": .bool(loadedFileMatchesCurrentFile)
-            ])
-        ])
-    }
-
-    func optimizedReadView(
-        options: ExcalidrawMCPOptimizedToolHandler.CurrentCanvasOptions
-    ) async throws -> MCPJSONValue {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        syncCoordinatorRegistry(fileState: fileState)
-        let activeFile = fileState.currentActiveFile
-        try await ensureMCPCanAccessActiveFile(fileState.currentActiveFile)
-        guard let data = try await CurrentExcalidrawDataResolver.resolve(
-            fileState: fileState,
-            canvasTarget: canvasTarget(for: activeFile)
-        ) else {
-            throw BridgeError.canvasUnavailable
-        }
-
-        let value = try MCPJSONValue.parse(from: data)
-        guard case .object(var object) = value else {
-            throw BridgeError.invalidGeneratedFile("Current canvas data is not a JSON object.")
-        }
-
-        if !options.includeElements {
-            object.removeValue(forKey: "elements")
-        }
-        if !options.includeAppState {
-            object.removeValue(forKey: "appState")
-        }
-        if !options.includeFiles {
-            object.removeValue(forKey: "files")
-        }
-        let allowsFileAccess = AIChatPreferences.shared.allowsFileAccess(for: activeFile)
-        let lockedContentAllowsRead = await LockedContentAIGuard.canAIRead(activeFile: activeFile)
-        let canReadCurrentFile = activeFile != nil && allowsFileAccess && lockedContentAllowsRead
-        let localFolder = await currentLocalFolder(for: activeFile)
-        object["metadata"] = .object([
-            "source": .string("ExcalidrawZ Optimized MCP"),
-            "currentFile": currentFileInfo(
-                activeFile,
-                allowsFileAccess: allowsFileAccess,
-                lockedContentAllowsRead: lockedContentAllowsRead,
-                canReadCurrentFile: canReadCurrentFile,
-                canUpdateView: canUpdateView(
-                    activeFile: activeFile,
-                    canReadCurrentFile: canReadCurrentFile
-                ),
-                activeGroup: fileState.currentActiveGroup,
-                localFolder: localFolder
-            )
-        ])
-        return .object(object)
-    }
-
-    func optimizedSetCanvasPreferences(_ update: CanvasPreferencesSnapshot) async throws -> MCPJSONValue {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        syncCoordinatorRegistry(fileState: fileState)
-        let targetFile = try await requireActiveFileForMCPUpdate(fileState: fileState)
-        guard let coordinator = fileState.excalidrawWebCoordinator else {
-            throw BridgeError.canvasUnavailable
-        }
-        try await waitForLoadedFile(targetFile.id, coordinator: coordinator)
-
-        if update.isEmpty {
-            return try canvasPreferencesResult(
-                snapshot: await safeFetchCanvasPreferences(from: coordinator),
-                checkpointStatus: "unchanged",
-                warning: nil
-            )
-        }
-
-        let preCheckpointID = try await recordMCPCheckpoint(
-            file: targetFile,
-            fileState: fileState,
-            source: .mcpPre,
-            description: "Before MCP canvas preference update"
-        )
-
-        fileState.mcpCheckpointSuppressionDepth += 1
-        defer {
-            fileState.mcpCheckpointSuppressionDepth = max(
-                0,
-                fileState.mcpCheckpointSuppressionDepth - 1
-            )
-        }
-        do {
-            try await coordinator.setCanvasPreferences(update)
-        } catch {
-            if let preCheckpointID {
-                try? await deleteMCPCheckpoint(id: preCheckpointID, file: targetFile)
-            }
-            throw error
-        }
-
-        var warning: String?
-        let postCheckpointID: UUID?
-        do {
-            postCheckpointID = try await recordMCPCheckpoint(
-                file: targetFile,
-                fileState: fileState,
-                source: .mcpPost,
-                description: "MCP canvas preference update"
-            )
-        } catch {
-            postCheckpointID = nil
-            warning = "Canvas preferences updated, but post-update checkpoint failed: \(error.localizedDescription)"
-        }
-
-        return try canvasPreferencesResult(
-            snapshot: await safeFetchCanvasPreferences(from: coordinator),
-            checkpointStatus: preCheckpointID != nil || postCheckpointID != nil ? "recorded" : "unavailable",
-            warning: warning
-        )
-    }
-
-    func optimizedMutationWithCheckpoints<Result: Sendable>(
-        description: String,
-        operation: () async throws -> Result
-    ) async throws -> MutationCheckpointResult<Result> {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        syncCoordinatorRegistry(fileState: fileState)
-        let targetFile = try await requireActiveFileForMCPUpdate(fileState: fileState)
-        let preCheckpointID = try await recordMCPCheckpoint(
-            file: targetFile,
-            fileState: fileState,
-            source: .mcpPre,
-            description: "Before \(description)"
-        )
-
-        fileState.mcpCheckpointSuppressionDepth += 1
-        defer {
-            fileState.mcpCheckpointSuppressionDepth = max(
-                0,
-                fileState.mcpCheckpointSuppressionDepth - 1
-            )
-        }
-        let result: Result
-        do {
-            result = try await operation()
-        } catch {
-            if let preCheckpointID {
-                try? await deleteMCPCheckpoint(id: preCheckpointID, file: targetFile)
-            }
-            throw error
-        }
-
-        var warning: String?
-        let postCheckpointID: UUID?
-        do {
-            postCheckpointID = try await recordMCPCheckpoint(
-                file: targetFile,
-                fileState: fileState,
-                source: .mcpPost,
-                description: description
-            )
-        } catch {
-            postCheckpointID = nil
-            warning = "\(description) succeeded, but post-update checkpoint failed: \(error.localizedDescription)"
-        }
-
-        return MutationCheckpointResult(
-            result: result,
-            preCheckpointID: preCheckpointID,
-            postCheckpointID: postCheckpointID,
-            checkpointWarning: warning
-        )
-    }
 
     private func recordMCPCheckpoint(
         file: FileState.ActiveFile,
@@ -567,13 +295,37 @@ final class ExcalidrawMCPAppBridge {
         }
     }
 
+    /// Merges the live canvas scene into the stored document so checkpoints
+    /// capture unsaved edits.
+    private func liveSnapshotContent(
+        fileState: FileState,
+        baseContent: Data?
+    ) async throws -> Data? {
+        guard let coordinator = fileState.excalidrawWebCoordinator else {
+            return baseContent
+        }
+        let snapshot = try await coordinator.getCurrentFileSnapshot()
+        let sceneData = try snapshot.documentData()
+        guard let baseContent,
+              var baseObject = try JSONSerialization.jsonObject(with: baseContent) as? [String: Any],
+              let sceneObject = try JSONSerialization.jsonObject(with: sceneData) as? [String: Any] else {
+            return sceneData
+        }
+        for key in ["elements", "files", "appState"] {
+            if let value = sceneObject[key] {
+                baseObject[key] = value
+            }
+        }
+        return try JSONSerialization.data(withJSONObject: baseObject)
+    }
+
     private func currentSnapshotContent(
         file: File,
         fileState: FileState
     ) async throws -> Data {
-        if let liveContent = try await CurrentExcalidrawDataResolver.resolve(
+        if let liveContent = try await liveSnapshotContent(
             fileState: fileState,
-            canvasTarget: canvasTarget(for: .file(file))
+            baseContent: try await file.loadContent()
         ) {
             return liveContent
         }
@@ -584,9 +336,9 @@ final class ExcalidrawMCPAppBridge {
         localFileURL url: URL,
         fileState: FileState
     ) async throws -> Data {
-        if let liveContent = try await CurrentExcalidrawDataResolver.resolve(
+        if let liveContent = try await liveSnapshotContent(
             fileState: fileState,
-            canvasTarget: canvasTarget(for: .localFile(url))
+            baseContent: try await FileSyncCoordinator.shared.openFile(url)
         ) {
             return liveContent
         }
@@ -597,9 +349,12 @@ final class ExcalidrawMCPAppBridge {
         cloudStorageReference reference: CloudStorageDocumentReference,
         fileState: FileState
     ) async throws -> Data {
-        if let liveContent = try await CurrentExcalidrawDataResolver.resolve(
+        if let liveContent = try await liveSnapshotContent(
             fileState: fileState,
-            canvasTarget: canvasTarget(for: .cloudStorageFile(reference))
+            baseContent: try await CloudStorageDocumentStore.shared.content(
+                for: reference,
+                checkingRemoteRevision: false
+            )
         ) {
             return liveContent
         }
@@ -752,207 +507,22 @@ final class ExcalidrawMCPAppBridge {
         }
 
         if !localFolderID.isEmpty {
-            _ = try await optimizedCreateLocalFile(
+            _ = try await createLocalFile(
                 name: request.name,
                 localFolderID: localFolderID
             )
         } else {
-            _ = try await optimizedCreateFile(
+            _ = try await createFile(
                 name: request.name,
                 groupID: request.groupID
             )
         }
     }
 
-    func optimizedListGroups() async throws -> MCPJSONValue {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        let currentGroupID: String? = {
-            guard case .group(let group) = fileState.currentActiveGroup else {
-                return nil
-            }
-            return group.id?.uuidString
-        }()
 
-        let context = PersistenceController.shared.newTaskContext()
-        let groups = try await context.perform {
-            let roots = try PersistenceController.shared.listGroups(context: context)
-            var entries: [MCPJSONValue] = []
 
-            func appendGroup(
-                _ groupNode: PersistenceController.ExcalidrawGroup,
-                depth: Int
-            ) throws {
-                let group = groupNode.group
-                let groupType = group.groupType
-                let pathComponents = (groupNode.ancestors + [group]).map {
-                    $0.name ?? "Untitled"
-                }
-                let files = try PersistenceController.shared.listFiles(in: group, context: context)
-                let id = group.id?.uuidString
-                let parentID = group.parent?.id?.uuidString
 
-                entries.append(.object([
-                    "id": id.map(MCPJSONValue.string) ?? .null,
-                    "name": group.name.map(MCPJSONValue.string) ?? .null,
-                    "type": .string(groupType.rawValue),
-                    "parent_id": parentID.map(MCPJSONValue.string) ?? .null,
-                    "path": .array(pathComponents.map(MCPJSONValue.string)),
-                    "depth": .number(Double(depth)),
-                    "file_count": .number(Double(files.count)),
-                    "children_count": .number(Double(groupNode.children.count)),
-                    "can_create_file": .bool(groupType != .trash && id != nil),
-                    "is_current": .bool(id == currentGroupID)
-                ]))
-
-                for child in groupNode.children {
-                    try appendGroup(child, depth: depth + 1)
-                }
-            }
-
-            for root in roots {
-                try appendGroup(root, depth: 0)
-            }
-            return entries
-        }
-
-        return .object([
-            "groups": .array(groups),
-            "returned": .number(Double(groups.count)),
-            "id_policy": .string("Pass a non-trash group id to create_file.group_id. Local folders are not included in this tool.")
-        ])
-    }
-
-    func optimizedListLocalFolders() async throws -> MCPJSONValue {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        let currentFolderID: String? = {
-            guard case .localFolder(let folder) = fileState.currentActiveGroup else {
-                return nil
-            }
-            return folder.objectID.uriRepresentation().absoluteString
-        }()
-
-        let indexedFiles = await LinkedFolderIndex.shared.drawingFiles()
-        let context = PersistenceController.shared.newTaskContext()
-        let folders = try await context.perform {
-            let rootsRequest = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-            rootsRequest.predicate = NSPredicate(format: "parent == nil")
-            for root in try context.fetch(rootsRequest) {
-                try? root.refreshChildren(context: context, recursively: false)
-            }
-            // Include drawing destinations even if the user has never expanded
-            // their ancestors. Avoid materializing unrelated build directories.
-            for entry in indexedFiles {
-                _ = try? LocalFolder.deepestFolder(containingLocalFileAt: entry.url, in: context)
-            }
-            let request = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-            request.sortDescriptors = [
-                NSSortDescriptor(key: "rank", ascending: true),
-                NSSortDescriptor(key: "filePath", ascending: true)
-            ]
-            let localFolders = try context.fetch(request)
-            return localFolders.map { folder in
-                let folderID = folder.objectID.uriRepresentation().absoluteString
-                let pathComponents = Self.localFolderPathComponents(folder)
-                let directFileCount = (try? folder.getFiles(deep: false).count) ?? 0
-                let canCreateFile: Bool = {
-                    switch folder.checkPathExists() {
-                        case .success:
-                            return true
-                        case .failure:
-                            return false
-                    }
-                }()
-                return MCPJSONValue.object([
-                    "local_folder_id": .string(folderID),
-                    "name": .string(folder.url?.lastPathComponent ?? folder.filePath ?? "Untitled"),
-                    "path": Self.optionalStringValue(folder.filePath),
-                    "parent_local_folder_id": Self.optionalStringValue(
-                        folder.parent?.objectID.uriRepresentation().absoluteString
-                    ),
-                    "path_components": .array(pathComponents.map(MCPJSONValue.string)),
-                    "depth": .number(Double(pathComponents.count - 1)),
-                    "direct_file_count": .number(Double(directFileCount)),
-                    "can_create_file": .bool(canCreateFile),
-                    "is_current": .bool(folderID == currentFolderID)
-                ])
-            }
-        }
-
-        return .object([
-            "local_folders": .array(folders),
-            "returned": .number(Double(folders.count)),
-            "id_policy": .string("Pass local_folder_id to list_local_files or create_local_file. Folders are discovered lazily; list_local_files with deep=true also finds drawings in unexpanded folders.")
-        ])
-    }
-
-    func optimizedListLocalFiles(
-        folderID rawFolderID: String?,
-        deep: Bool = true,
-        limit: Int = 100
-    ) async throws -> MCPJSONValue {
-        guard fileState != nil else {
-            throw BridgeError.appContextUnavailable
-        }
-        let cappedLimit = min(max(limit, 1), 200)
-        let context = PersistenceController.shared.newTaskContext()
-
-        let files = try await context.perform {
-            let folders: [LocalFolder]
-            if let rawFolderID,
-               !rawFolderID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                folders = [try Self.localFolder(from: rawFolderID, context: context)]
-            } else {
-                let request = NSFetchRequest<LocalFolder>(entityName: "LocalFolder")
-                request.predicate = NSPredicate(format: "parent == nil")
-                request.sortDescriptors = [
-                    NSSortDescriptor(key: "rank", ascending: true),
-                    NSSortDescriptor(key: "filePath", ascending: true)
-                ]
-                folders = try context.fetch(request)
-            }
-
-            var seenPaths = Set<String>()
-            var entries: [MCPJSONValue] = []
-            for folder in folders where entries.count < cappedLimit {
-                let folderID = folder.objectID.uriRepresentation().absoluteString
-                let folderPathComponents = Self.localFolderPathComponents(folder)
-                let urls = (try? folder.getFiles(deep: deep, limit: cappedLimit - entries.count)) ?? []
-                for url in urls where entries.count < cappedLimit {
-                    let standardizedURL = url.standardizedFileURL
-                    let path = standardizedURL.path
-                    guard seenPaths.insert(path).inserted else { continue }
-                    let resourceValues = try? standardizedURL.resourceValues(
-                        forKeys: [.contentModificationDateKey, .fileSizeKey]
-                    )
-                    entries.append(.object([
-                        "file_url": .string(standardizedURL.absoluteString),
-                        "path": .string(path),
-                        "name": .string(standardizedURL.lastPathComponent),
-                        "local_folder_id": .string(folderID),
-                        "local_folder_path": Self.optionalStringValue(folder.filePath),
-                        "local_folder_path_components": .array(folderPathComponents.map(MCPJSONValue.string)),
-                        "updated_at": Self.optionalStringValue(resourceValues?.contentModificationDate.map(Self.iso8601String(from:))),
-                        "size_bytes": resourceValues?.fileSize.map { .number(Double($0)) } ?? .null
-                    ]))
-                }
-            }
-            return entries
-        }
-
-        return .object([
-            "files": .array(files),
-            "returned": .number(Double(files.count)),
-            "limit": .number(Double(cappedLimit)),
-            "deep": .bool(deep),
-            "id_policy": .string("Pass file_url to open_local_file. Only files inside registered local folders are returned.")
-        ])
-    }
-
-    func optimizedCreateFile(
+    func createFile(
         name rawName: String?,
         groupID rawGroupID: String? = nil
     ) async throws -> MCPJSONValue {
@@ -960,9 +530,6 @@ final class ExcalidrawMCPAppBridge {
               let context
         else {
             throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
         }
         let targetGroupID = try targetGroupID(
             fileState: fileState,
@@ -991,7 +558,7 @@ final class ExcalidrawMCPAppBridge {
 
         let activeFile = FileState.ActiveFile.file(file)
         guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
+            throw BridgeError.activeFileChangeRejected
         }
         return currentFileInfo(
             activeFile,
@@ -1003,7 +570,7 @@ final class ExcalidrawMCPAppBridge {
         )
     }
 
-    func optimizedCreateLocalFile(
+    func createLocalFile(
         name rawName: String?,
         localFolderID rawLocalFolderID: String
     ) async throws -> MCPJSONValue {
@@ -1011,9 +578,6 @@ final class ExcalidrawMCPAppBridge {
               let context
         else {
             throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
         }
         let folder = try Self.localFolder(from: rawLocalFolderID, context: context)
         guard let content = ExcalidrawFile().content else {
@@ -1032,7 +596,7 @@ final class ExcalidrawMCPAppBridge {
         fileState.currentActiveGroup = .localFolder(folder)
         let activeFile = FileState.ActiveFile.localFile(fileURL)
         guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
+            throw BridgeError.activeFileChangeRejected
         }
         return currentFileInfo(
             activeFile,
@@ -1045,86 +609,7 @@ final class ExcalidrawMCPAppBridge {
         )
     }
 
-    func optimizedOpenFile(fileID rawFileID: String) async throws -> MCPJSONValue {
-        guard let fileState,
-              let context
-        else {
-            throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        guard let fileID = UUID(uuidString: rawFileID) else {
-            throw BridgeError.fileNotFound(rawFileID)
-        }
 
-        let fileObjectID = try await libraryFileObjectID(fileID: fileID, includeTrash: false)
-        guard try await LockedContentAIGuard.canToolAccess(fileObjectID: fileObjectID) else {
-            throw BridgeError.currentFileAccessDenied
-        }
-        guard let file = context.object(with: fileObjectID) as? File else {
-            throw BridgeError.fileNotFound(rawFileID)
-        }
-        if let group = file.group {
-            fileState.currentActiveGroup = .group(group)
-        }
-
-        let activeFile = FileState.ActiveFile.file(file)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        return currentFileInfo(
-            activeFile,
-            allowsFileAccess: true,
-            lockedContentAllowsRead: true,
-            canReadCurrentFile: true,
-            canUpdateView: true,
-            activeGroup: fileState.currentActiveGroup
-        )
-    }
-
-    func optimizedOpenLocalFile(fileURL rawFileURL: String) async throws -> MCPJSONValue {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        let fileURL = try Self.localFileURL(from: rawFileURL)
-        let containingFolderID = try await localFolderObjectID(containing: fileURL)
-
-        try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: fileURL) {
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: fileURL.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue,
-                  fileURL.pathExtension.lowercased() == "excalidraw" else {
-                throw BridgeError.localFileNotFound(rawFileURL)
-            }
-        }
-
-        let containingFolder: LocalFolder? = {
-            guard let context else { return nil }
-            return try? context.existingObject(with: containingFolderID) as? LocalFolder
-        }()
-
-        if let folder = containingFolder {
-            fileState.currentActiveGroup = .localFolder(folder)
-        }
-
-        let activeFile = FileState.ActiveFile.localFile(fileURL)
-        guard await fileState.requestActiveFileChange(activeFile) else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        return currentFileInfo(
-            activeFile,
-            allowsFileAccess: true,
-            lockedContentAllowsRead: true,
-            canReadCurrentFile: true,
-            canUpdateView: true,
-            activeGroup: fileState.currentActiveGroup,
-            localFolder: containingFolder
-        )
-    }
 
     private func requireActiveFileForMCPUpdate(
         fileState: FileState
@@ -1381,175 +866,20 @@ final class ExcalidrawMCPAppBridge {
         }
     }
 
-    func ensureOptimizedRawUpdateAllowed() async throws {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        if let activeFile = fileState.currentActiveFile {
-            try validateMCPWritableActiveFile(activeFile, fileState: fileState)
-        }
-        try await ensureMCPCanAccessActiveFile(fileState.currentActiveFile)
-    }
 
-    func ensureOptimizedUpdateViewAllowed() async throws {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        guard fileState.aiChatSession == nil else {
-            throw BridgeError.aiGenerationInProgress
-        }
-        _ = try await requireActiveFileForMCPUpdate(fileState: fileState)
-    }
 
     private func ensureMCPCanAccessActiveFile(_ activeFile: FileState.ActiveFile?) async throws {
         guard let activeFile else { return }
-        guard AIChatPreferences.shared.allowsFileAccess(for: activeFile),
-              await LockedContentAIGuard.canAIRead(activeFile: activeFile) else {
+        guard await MCPFileAccessGuard.canAccess(activeFile) else {
             throw BridgeError.currentFileAccessDenied
         }
     }
 
-    func optimizedActiveCheckpointTargetArguments() async throws -> [String: MCPJSONValue] {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        try await ensureMCPCanAccessActiveFile(fileState.currentActiveFile)
 
-        switch fileState.currentActiveFile {
-            case .file(let file):
-                guard let id = file.id?.uuidString else {
-                    throw BridgeError.fileNotFound("active file")
-                }
-                return ["file_id": .string(id)]
-            case .localFile(let url):
-                return ["file_url": .string(url.standardizedFileURL.absoluteString)]
-            case .temporaryFile:
-                throw BridgeError.unsupportedActiveFile(
-                    "get_current_file_checkpoints requires an active library file or active local file."
-                )
-            case .collaborationFile:
-                throw BridgeError.unsupportedActiveFile("collaboration files are not supported yet.")
-            case .cloudStorageFile:
-                throw BridgeError.unsupportedActiveFile(
-                    "get_current_file_checkpoints does not support cloud storage files yet."
-                )
-            case nil:
-                throw BridgeError.unsupportedActiveFile(
-                    "get_current_file_checkpoints requires an active library file or active local file."
-                )
-        }
-    }
 
-    func optimizedChatToolContext(
-        requiresMutation: Bool,
-        requiresActiveFile: Bool = false
-    ) async throws -> ExcalidrawChatInvocationContext {
-        guard let fileState else {
-            throw BridgeError.appContextUnavailable
-        }
-        syncCoordinatorRegistry(fileState: fileState)
-        let activeFile = fileState.currentActiveFile
-        if requiresActiveFile, activeFile == nil {
-            throw BridgeError.unsupportedActiveFile(
-                "no file is open. Call list_files and open_file, or call create_file, before this tool."
-            )
-        }
-        if requiresMutation {
-            try await ensureOptimizedRawUpdateAllowed()
-        } else {
-            try await ensureMCPCanAccessActiveFile(fileState.currentActiveFile)
-        }
 
-        let currentFileID: UUID? = {
-            if case .file(let file) = activeFile {
-                return file.id
-            }
-            return nil
-        }()
-        let canvasTarget = canvasTarget(for: activeFile)
-        let currentFileData: Data? = if activeFile != nil {
-            try await CurrentExcalidrawDataResolver.resolve(
-                fileState: fileState,
-                canvasTarget: canvasTarget
-            )
-        } else {
-            nil
-        }
 
-        return ExcalidrawChatInvocationContext(
-            currentFileData: currentFileData,
-            canvasTarget: canvasTarget,
-            readCanvasTarget: canvasTarget,
-            currentFileID: currentFileID,
-            hasActiveFile: activeFile != nil
-        )
-    }
 
-    func optimizedFileAccessStatusContext() async -> ExcalidrawChatInvocationContext {
-        guard let fileState else {
-            return ExcalidrawChatInvocationContext(
-                currentFileData: nil,
-                canvasTarget: .normal,
-                readCanvasTarget: .normal,
-                hasActiveFile: false,
-                isCurrentFileContextProtected: false
-            )
-        }
-
-        let activeFile = fileState.currentActiveFile
-        let currentFileID: UUID? = {
-            if case .file(let file) = activeFile {
-                return file.id
-            }
-            return nil
-        }()
-        let allowsFileAccess = AIChatPreferences.shared.allowsFileAccess(for: activeFile)
-        let lockedContentAllowsRead = await LockedContentAIGuard.canAIRead(activeFile: activeFile)
-        let isProtected = activeFile != nil && !(allowsFileAccess && lockedContentAllowsRead)
-        let canvasTarget = canvasTarget(for: activeFile)
-
-        return ExcalidrawChatInvocationContext(
-            currentFileData: nil,
-            canvasTarget: canvasTarget,
-            readCanvasTarget: canvasTarget,
-            currentFileID: currentFileID,
-            hasActiveFile: activeFile != nil,
-            isCurrentFileContextProtected: isProtected
-        )
-    }
-
-    private func syncCoordinatorRegistry(fileState: FileState) {
-        ExcalidrawCoordinatorRegistry.shared.update(
-            normal: fileState.excalidrawWebCoordinator,
-            collaboration: fileState.excalidrawCollaborationWebCoordinator
-        )
-    }
-
-    private func canvasTarget(
-        for activeFile: FileState.ActiveFile?
-    ) -> ExcalidrawCoordinatorRegistry.CanvasTarget {
-        switch activeFile {
-            case .collaborationFile:
-                .collaboration
-            default:
-                .normal
-        }
-    }
-
-    private func canUpdateView(
-        activeFile: FileState.ActiveFile?,
-        canReadCurrentFile: Bool
-    ) -> Bool {
-        guard let activeFile else { return false }
-        guard canReadCurrentFile, !activeFile.isInTrash else { return false }
-        if case .collaborationFile = activeFile {
-            return false
-        }
-        return true
-    }
 
     private func appInfo() -> MCPJSONValue {
         .object([

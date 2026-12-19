@@ -435,7 +435,7 @@ private enum MermaidInputSheetError: LocalizedError {
 private enum MermaidPreviewRenderer {
     @MainActor
     static func renderPNGData(_ definition: String) async throws -> Data {
-        let coordinator = try await AIProposalSandbox.readyCoordinator()
+        let coordinator = try await OffscreenCanvasSandbox.readyCoordinator()
         try await coordinator.replaceAllElements([])
 
         var options = ExcalidrawCore.MermaidInsertOptions()
@@ -479,7 +479,7 @@ private enum MermaidPreviewRenderer {
     }
 
     private static func file(fromSceneData data: Data) throws -> ExcalidrawFile {
-        let baseData = AIProposalSandbox.blankFileData() ?? Data()
+        let baseData = OffscreenCanvasSandbox.blankFileData() ?? Data()
         guard var baseObject = try JSONSerialization.jsonObject(with: baseData) as? [String: Any] else {
             return try JSONDecoder().decode(ExcalidrawFile.self, from: data)
         }

@@ -8,43 +8,12 @@
 import SwiftUI
 import StoreKit
 
-enum MaxCreditTier: String, CaseIterable, Identifiable {
-    case standard
-    case triple
-    
-    var id: Self { self }
-    
-    var title: String {
-        switch self {
-            case .standard:
-                "3x"
-            case .triple:
-                "10x"
-        }
-    }
-    
-    var credits: Int {
-        switch self {
-            case .standard:
-                1800
-            case .triple:
-                5400
-        }
-    }
-    
-    var badgeText: String {
-        "\(credits) AI"
-    }
-}
-
 struct RegularPlansView: View {
     @Binding var selection: SubscriptionItem?
-    @Binding var maxCreditTier: MaxCreditTier
     var billingPeriod: Paywall.BillingPeriod
     var plans: [SubscriptionItem]
     var activePlan: SubscriptionItem?
     var productProvider: (SubscriptionItem) -> Product?
-    var maxCreditTierChangeHandler: (MaxCreditTier) -> Void = { _ in }
     
     var body: some View {
         planCards
@@ -58,18 +27,12 @@ struct RegularPlansView: View {
                     plan: item,
                     product: productProvider(item),
                     billingPeriod: billingPeriod,
-                    activePlan: activePlan,
-                    maxCreditTier: item.id == SubscriptionItem.max.id ? $maxCreditTier : nil,
-                    maxCreditTierChangeHandler: maxCreditTierChangeHandler
+                    activePlan: activePlan
                 )
                 .contentShape(Rectangle())
                 .onTapGesture {
                     withAnimation(.bouncy(duration: 0.2)) {
-                        if item.id == SubscriptionItem.max.id, maxCreditTier == .triple {
-                            selection = .max10x
-                        } else {
-                            selection = item
-                        }
+                        selection = item
                     }
                 }
             }
@@ -93,8 +56,6 @@ struct PlanCard: View {
     var product: Product?
     var billingPeriod: Paywall.BillingPeriod
     var activePlan: SubscriptionItem?
-    var maxCreditTier: Binding<MaxCreditTier>?
-    var maxCreditTierChangeHandler: (MaxCreditTier) -> Void = { _ in }
     
     private var accent: Color {
         switch plan.id {
@@ -194,13 +155,6 @@ struct PlanCard: View {
                 }
             }
             .scaleEffect(isSelected ? 1.015 : 1, anchor: .center)
-            .overlay(alignment: .topTrailing) {
-                if let maxCreditTier {
-                    maxCreditTierSwitch(maxCreditTier)
-                        .padding(.top, 10)
-                        .padding(.trailing, 12)
-                }
-            }
     }
     
     
@@ -293,10 +247,7 @@ struct PlanCard: View {
     }
     
     private var fallbackPlan: SubscriptionItem {
-        if plan.id == SubscriptionItem.max.id, maxCreditTier?.wrappedValue == .triple {
-            return .max10x
-        }
-        return plan
+        plan
     }
     
     @ViewBuilder
@@ -316,38 +267,5 @@ struct PlanCard: View {
                         .stroke(Color.white.opacity(0.20), lineWidth: 0.6)
                 }
             }
-    }
-    
-    @ViewBuilder
-    private func maxCreditTierSwitch(_ selection: Binding<MaxCreditTier>) -> some View {
-        HStack(spacing: 3) {
-            ForEach(MaxCreditTier.allCases) { tier in
-                Button {
-                    withAnimation(.smooth(duration: 0.2)) {
-                        selection.wrappedValue = tier
-                    }
-                    maxCreditTierChangeHandler(tier)
-                } label: {
-                    Text(tier.title)
-                        .font(.caption2.weight(.bold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(selection.wrappedValue == tier ? Color.white : accent)
-                .background {
-                    if selection.wrappedValue == tier {
-                        Capsule()
-                            .fill(accent)
-                    }
-                }
-            }
-        }
-        .padding(2)
-        .background {
-            Capsule()
-                .fill(accent.opacity(colorScheme == .dark ? 0.14 : 0.10))
-        }
     }
 }

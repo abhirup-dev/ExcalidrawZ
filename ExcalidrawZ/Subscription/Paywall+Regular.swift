@@ -8,7 +8,6 @@
 import SwiftUI
 
 import ChocofordUI
-import LLMKit
 import Shimmer
 import SFSafeSymbols
 
@@ -96,10 +95,6 @@ extension Paywall {
                 .scaleEffect(1.1)
             }
         }
-        .task {
-            guard AIChatPreferences.shared.isAIEnabled else { return }
-            await LLMCreditsRefreshCoordinator.shared.refreshCredits(reason: .paywallAppear)
-        }
         .onAppear {
             isPresented = true
         }
@@ -121,16 +116,12 @@ extension Paywall {
                     Spacer(minLength: 0)
                     RegularPlansView(
                         selection: $selectedSubscriptionItem,
-                        maxCreditTier: $maxCreditTier,
                         billingPeriod: billingPeriod,
                         plans: displayedPlanCards,
                         activePlan: activeSubscriptionItem,
                         productProvider: { plan in
                             product(for: plan, billingPeriod: billingPeriod)
                             ?? product(for: plan, billingPeriod: .monthly)
-                        },
-                        maxCreditTierChangeHandler: { tier in
-                            selectMaxPlan(creditTier: tier)
                         }
                     )
                     Spacer(minLength: 0)
@@ -235,8 +226,6 @@ extension Paywall {
             Spacer(minLength: 0)
 
             HStack {
-                aiUsageSettingsButton()
-
                 Spacer()
                     .overlay(alignment: .leading) {
 #if DEBUG && !APP_STORE
@@ -288,10 +277,9 @@ extension Paywall {
                 )
             }
         }
-        .id("\(selectedSubscriptionItem?.id ?? "none")-\(activeSubscriptionItem?.id ?? "none")-\(maxCreditTier.rawValue)")
+        .id("\(selectedSubscriptionItem?.id ?? "none")-\(activeSubscriptionItem?.id ?? "none")")
         .animation(.smooth(duration: 0.22), value: selectedSubscriptionItem?.id)
         .animation(.smooth(duration: 0.22), value: activeSubscriptionItem?.id)
-        .animation(.smooth(duration: 0.22), value: maxCreditTier)
     }
 
     @ViewBuilder

@@ -91,7 +91,7 @@ struct LocalFileMenuProvider: View {
                 
                 // Also update checkpoints
                 updateCheckpoints(oldURL: file, newURL: newURL)
-                rebindAIConversations(oldURL: file, newURL: newURL)
+                rebindMCPFileAccessOverride(oldURL: file, newURL: newURL)
                 
                 localFolderState.itemRenamedPublisher.send(newURL.filePath)
             }
@@ -101,23 +101,8 @@ struct LocalFileMenuProvider: View {
         }
     }
 
-    private func rebindAIConversations(oldURL: URL, newURL: URL) {
-        Task.detached {
-            do {
-                let oldScope = AIConversationFileScope(kind: .localFile, id: oldURL.absoluteString)
-                let newScope = AIConversationFileScope(kind: .localFile, id: newURL.absoluteString)
-                try await PersistenceController.shared.aiConversationRepository.rebindConversations(
-                    from: oldScope,
-                    to: newScope
-                )
-                await AIChatPreferences.shared.rebindFileAccessOverride(
-                    from: oldScope,
-                    to: newScope
-                )
-            } catch {
-                localFileContextMenuLogger.warning("Failed to rebind AI conversations for renamed local file: \(error)")
-            }
-        }
+    private func rebindMCPFileAccessOverride(oldURL: URL, newURL: URL) {
+        MCPFileAccessGuard.rebindLegacyLocalFileOverride(from: oldURL, to: newURL)
     }
     
     private func updateCheckpoints(oldURL: URL, newURL: URL) {
@@ -510,19 +495,6 @@ struct LocalFileRowMenuItems: View {
                         fileState.discardAndCloseActiveFile()
                     }
                     await localFolderState.publishRemovedItem(at: file)
-                    let scope = AIConversationFileScope(
-                        kind: .localFile,
-                        id: file.absoluteString
-                    )
-                    do {
-                        try await PersistenceController.shared.aiConversationRepository
-                            .deleteConversations(
-                                forFileScope: scope
-                            )
-                        AIChatPreferences.shared.deleteFileAccessOverride(for: scope)
-                    } catch {
-                        localFileContextMenuLogger.warning("Failed to delete AI conversations for local file \(file): \(error)")
-                    }
                 }
             } catch {
                 await MainActor.run {

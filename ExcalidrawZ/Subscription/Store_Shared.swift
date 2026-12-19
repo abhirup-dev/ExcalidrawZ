@@ -43,9 +43,7 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
     private static func planFeatures(
         mcpFeature: String?,
         collaborationRoomsCount: String,
-        includesPresentation: Bool = false,
-        includesOptimizedBYOK: Bool = false,
-        aiCredits: Int? = nil
+        includesPresentation: Bool = false
     ) -> [String] {
         var features = commonPlanFeatures
         if includesPresentation {
@@ -53,13 +51,8 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
                 String(localizable: .paywallPlanGeneralFeaturesPresentation)
             )
         }
-        let byokFeature: String? = AIChatAvailability.isAvailable
-            ? String(localizable: includesOptimizedBYOK ? .aiBYOKOptimizedFeatureTitle : .aiServiceBYOK)
-            : nil
         if ExcalidrawZMCPServerController.isAvailable, let mcpFeature {
-            features.append([mcpFeature, byokFeature].compactMap { $0 }.joined(separator: " · "))
-        } else if let byokFeature {
-            features.append(byokFeature)
+            features.append(mcpFeature)
         }
         features.append(
             String(
@@ -68,9 +61,6 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
                 )
             )
         )
-        if let aiCredits {
-            features.append(String(localizable: .paywallPlanGeneralFeaturesAICredits(aiCredits)))
-        }
         return features
     }
 
@@ -96,10 +86,9 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
         // Starter now carries the original Pro feature set.
         description: String(localizable: .paywallPlanStarterDescription),
         features: Self.planFeatures(
-            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesOptimizedMCPServices),
+            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesBasicMCPServices),
             collaborationRoomsCount: String(localizable: .paywallPlanGeneralFeaturesUnlimitedValue),
-            includesPresentation: true,
-            includesOptimizedBYOK: true
+            includesPresentation: true
         ),
         fallbackDisplayPrice: "$2.99",
         fallbackDisplayPeriod: "a month",
@@ -113,11 +102,9 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
         // 无限制
         description: String(localizable: .paywallPlanProDescription),
         features: Self.planFeatures(
-            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesOptimizedMCPServices),
+            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesBasicMCPServices),
             collaborationRoomsCount: String(localizable: .paywallPlanGeneralFeaturesUnlimitedValue),
-            includesPresentation: true,
-            includesOptimizedBYOK: true,
-            aiCredits: 500
+            includesPresentation: true
         ),
         fallbackDisplayPrice: "$9.99",
         fallbackDisplayPeriod: "a month",
@@ -130,11 +117,9 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
         title: "Max",
         description: String(localizable: .paywallPlanMaxDescription),
         features: Self.planFeatures(
-            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesOptimizedMCPServices),
+            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesBasicMCPServices),
             collaborationRoomsCount: String(localizable: .paywallPlanGeneralFeaturesUnlimitedValue),
-            includesPresentation: true,
-            includesOptimizedBYOK: true,
-            aiCredits: 1800
+            includesPresentation: true
         ),
         fallbackDisplayPrice: "$29.99",
         fallbackDisplayPeriod: "a month",
@@ -147,11 +132,9 @@ struct SubscriptionItem: Hashable, Identifiable, Comparable {
         title: "Max 10x",
         description: String(localizable: .paywallPlanMax10xDescription),
         features: Self.planFeatures(
-            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesOptimizedMCPServices),
+            mcpFeature: String(localizable: .paywallPlanGeneralFeaturesBasicMCPServices),
             collaborationRoomsCount: String(localizable: .paywallPlanGeneralFeaturesUnlimitedValue),
-            includesPresentation: true,
-            includesOptimizedBYOK: true,
-            aiCredits: 5400
+            includesPresentation: true
         ),
         fallbackDisplayPrice: "$99.99",
         fallbackDisplayPeriod: "a month",
@@ -197,18 +180,6 @@ extension Store {
         return hasLoadedSubscriptionEntitlements
     }
 
-    var canUseOptimizedMCPServices: Bool {
-        guard ExcalidrawZMCPServerController.isAvailable else { return false }
-        guard let activeSubscriptionItem else { return false }
-        return activeSubscriptionItem >= .starter
-    }
-
-    var canUseOptimizedBYOKServices: Bool {
-        guard AIChatAvailability.supportsManagedInference else { return false }
-        guard let activeSubscriptionItem else { return false }
-        return activeSubscriptionItem >= .starter
-    }
-
     var canUsePresentation: Bool {
         guard let activeSubscriptionItem else { return false }
         return activeSubscriptionItem >= .starter
@@ -218,12 +189,6 @@ extension Store {
         case manaully
         
         case roomLimit
-        /// AI chat hit `LLMError.insufficientCredits`. Drives the paywall
-        /// open from the chat error funnel so the user can top up without
-        /// leaving the canvas.
-        case aiInsufficientCredits
-        case optimizedMCPServices
-        case optimizedBYOK
         case presentation
 
         var paywallMessage: String? {
@@ -232,13 +197,6 @@ extension Store {
                     nil
                 case .roomLimit:
                     String(localizable: .paywallReachReasonRoomLimit)
-                case .aiInsufficientCredits:
-                    // TODO: add a localized key for this reason.
-                    "Your AI credits have run out. Upgrade to keep chatting."
-                case .optimizedMCPServices:
-                    String(localizable: .paywallReachReasonOptimizedMCPServices)
-                case .optimizedBYOK:
-                    String(localizable: .aiBYOKOptimizedRequiresStarter)
                 case .presentation:
                     String(localizable: .paywallReachReasonPresentation)
             }

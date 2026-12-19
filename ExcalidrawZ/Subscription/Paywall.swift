@@ -10,7 +10,6 @@ import SwiftyAlert
 import StoreKit
 
 import ChocofordUI
-import LLMKit
 import SFSafeSymbols
 
 struct Paywall: View {
@@ -30,13 +29,11 @@ struct Paywall: View {
     @Environment(\.alert) private var alert
     
     @Environment(Store.self) var store
-    @EnvironmentObject var llmState: LLMStateObject
     @Bindable var paywallPresentation = PaywallPresentationState.shared
     
     @State var selectedSubscriptionItem: SubscriptionItem?
     @State var isPresented = false
     @State var billingPeriod: BillingPeriod = .monthly
-    @State var maxCreditTier: MaxCreditTier = .standard
     @State var presentedMCPFeatureHelpID: String?
     
     enum Route: Hashable {
@@ -64,12 +61,11 @@ struct Paywall: View {
         store.plans
     }
     
+    /// Pro and Max only added AI credits on top of Starter, so they are no
+    /// longer offered. They stay in `store.plans` so existing entitlements
+    /// still resolve.
     var displayedPlanCards: [SubscriptionItem] {
-        var plans = displayedPlans.filter { $0.id != SubscriptionItem.max10x.id }
-        if displayedPlans.contains(SubscriptionItem.max10x), !plans.contains(SubscriptionItem.max) {
-            plans.append(.max)
-        }
-        return plans.sorted()
+        displayedPlans.filter { $0.id == SubscriptionItem.starter.id }.sorted()
     }
     
     var activeSubscriptionItem: SubscriptionItem? {
@@ -112,7 +108,7 @@ struct Paywall: View {
     }
 
     func mcpServicesFeature(for plan: SubscriptionItem) -> Feature {
-        plan >= .starter ? .optimizedMCPServices : .basicMCPServices
+        .basicMCPServices
     }
     
     var baselinePlan: SubscriptionItem? {
@@ -122,7 +118,7 @@ struct Paywall: View {
 
     var baselinePlanFeatureLines: [Feature] {
         guard let baselinePlan else { return [] }
-        return featureLines(for: baselinePlan, maxCredits: maxCredits(for: baselinePlan))
+        return featureLines(for: baselinePlan)
     }
 
     var supplementTargetPlan: SubscriptionItem? {
@@ -138,22 +134,16 @@ struct Paywall: View {
         }
 
         let baselineFeatureIDs = Set(
-            planComparisonFeatureLines(
-                for: baselinePlan,
-                maxCredits: maxCredits(for: baselinePlan)
-            )
+            planComparisonFeatureLines(for: baselinePlan)
             .map(\.id)
         )
-        return planComparisonFeatureLines(
-            for: supplementTargetPlan,
-            maxCredits: maxCredits(for: supplementTargetPlan)
-        )
+        return planComparisonFeatureLines(for: supplementTargetPlan)
         .filter { !baselineFeatureIDs.contains($0.id) }
     }
     
     var selectedPlanSupplementTitle: String {
         guard let supplementTargetPlan else { return "" }
-        return planDeltaTitle(for: supplementTargetPlan, maxCredits: maxCredits(for: supplementTargetPlan))
+        return supplementTargetPlan.title
     }
 
 #if os(iOS)
@@ -166,10 +156,7 @@ struct Paywall: View {
 
     var compactSelectedFeatureLines: [Feature] {
         guard let selectedSubscriptionItem else { return baseFeatureLines }
-        return planComparisonFeatureLines(
-            for: selectedSubscriptionItem,
-            maxCredits: maxCredits(for: selectedSubscriptionItem)
-        )
+        return planComparisonFeatureLines(for: selectedSubscriptionItem)
     }
     
     var body: some View {
@@ -191,17 +178,6 @@ struct Paywall: View {
                     selectedSubscriptionItem = newValue
                 } else if selectedSubscriptionItem == nil {
                     selectedSubscriptionItem = recommendedSubscriptionItem()
-                }
-            }
-            .watch(value: maxCreditTier) { _ in
-                guard selectedSubscriptionItem?.id == SubscriptionItem.max.id || selectedSubscriptionItem?.id == SubscriptionItem.max10x.id else { return }
-                selectMaxPlan(creditTier: maxCreditTier)
-            }
-            .watch(value: selectedSubscriptionItem?.id) { itemID in
-                if itemID == SubscriptionItem.max10x.id {
-                    maxCreditTier = .triple
-                } else if itemID == SubscriptionItem.max.id {
-                    maxCreditTier = .standard
                 }
             }
             .watch(value: presentedMCPFeatureHelpID != nil) { isPresented in
@@ -312,7 +288,7 @@ struct Paywall: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     if let badge = feature.badge {
-                        // Keep the original title layout when the BYOK badge will not fit.
+                        // Keep the original title layout when the badge will not fit.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: 8) {
                                 Text(feature.title)
@@ -440,9 +416,7 @@ struct Paywall: View {
         if let product = selectedBillingProduct {
             onInteractionChanged?(true)
             defer { onInteractionChanged?(false) }
-            if let _ = try await store.purchase(product, handleVerifiedPurchase: { verificationResult in
-                try await llmState.handlePurchase(verificationResult: verificationResult)
-            }) {
+            if let _ = try await store.purchase(product, handleVerifiedPurchase: { _ in }) {
                 dismissPaywall()
             }
         }
@@ -488,47 +462,8 @@ struct Paywall: View {
         .buttonStyle(.borderless)
     }
     
-    @ViewBuilder
-    func aiUsageSettingsButton() -> some View {
-#if os(macOS)
-        if #available(macOS 14.0, *) {
-            OpenAIUsageSettingsButton {
-                dismissPaywall()
-            }
-        } else {
-            fallbackAIUsageSettingsButton
-        }
-#else
-        fallbackAIUsageSettingsButton
-#endif
-    }
-
-    @MainActor
-    var fallbackAIUsageSettingsButton: some View {
-        Button {
-#if os(iOS)
-            dismissPaywall()
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                SettingsRouter.shared.requestOpenAIUsage()
-            }
-#else
-            dismissPaywall()
-            SettingsRouter.shared.requestOpenAIUsage()
-#endif
-        } label: {
-            Label(String(localizable: .aiChatUsageTitle), systemImage: "gearshape")
-        }
-        .labelStyle(.titleAndIcon)
-        .buttonStyle(.borderless)
-    }
-    
     func product(for item: SubscriptionItem, billingPeriod: BillingPeriod) -> Product? {
         let productID: String? = {
-            if item.id == SubscriptionItem.max.id {
-                return maxProductID(forCreditTier: maxCreditTier, billingPeriod: billingPeriod)
-            }
-            
             return switch billingPeriod {
                 case .monthly:
                     item.id
@@ -541,9 +476,6 @@ struct Paywall: View {
     }
     
     func recommendedSubscriptionItem() -> SubscriptionItem? {
-        if displayedPlanCards.contains(.pro) {
-            return .pro
-        }
         return displayedPlanCards.first
     }
 
@@ -551,98 +483,22 @@ struct Paywall: View {
         activeSubscriptionItem ?? recommendedSubscriptionItem()
     }
 
-    func planDeltaTitle(for plan: SubscriptionItem, maxCredits: Int) -> String {
-        if plan.id == SubscriptionItem.max10x.id {
-            return "Max \(MaxCreditTier.triple.title)"
-        }
-        if plan.id == SubscriptionItem.max.id {
-            let tier = maxCredits == MaxCreditTier.triple.credits ? MaxCreditTier.triple : MaxCreditTier.standard
-            return "Max \(tier.title)"
-        }
-        return plan.title
-    }
-    
-    func maxProductID(forCreditTier creditTier: MaxCreditTier, billingPeriod: BillingPeriod) -> String {
-        switch (billingPeriod, creditTier) {
-            case (.monthly, .standard):
-                "plan.max_3x"
-            case (.yearly, .standard):
-                "plan.max_3x_yearly"
-            case (.monthly, .triple):
-                "plan.max_10x"
-            case (.yearly, .triple):
-                "plan.max_10x_yearly"
-        }
-    }
-    
-    func selectMaxPlan(creditTier: MaxCreditTier) {
-        selectedSubscriptionItem = creditTier == .triple ? .max10x : .max
-    }
-    
-    var selectedMaxCredits: Int {
-        if selectedSubscriptionItem?.id == SubscriptionItem.max10x.id {
-            return MaxCreditTier.triple.credits
-        }
-        return maxCreditTier.credits
-    }
-    
-    func activeMaxCredits(for plan: SubscriptionItem) -> Int {
-        if plan.id == SubscriptionItem.max10x.id {
-            return MaxCreditTier.triple.credits
-        }
-        return MaxCreditTier.standard.credits
+    func featureLines(for plan: SubscriptionItem) -> [Feature] {
+        plan >= .starter ? starterFeatureLines : []
     }
 
-    func maxCredits(for plan: SubscriptionItem) -> Int {
-        if plan == selectedSubscriptionItem {
-            return selectedMaxCredits
-        }
-        return activeMaxCredits(for: plan)
-    }
-    
-    func featureLines(for plan: SubscriptionItem, maxCredits: Int? = nil) -> [Feature] {
-        switch plan.id {
-            case SubscriptionItem.free.id:
-                []
-            case SubscriptionItem.starter.id:
-                starterFeatureLines
-            case SubscriptionItem.pro.id:
-                starterFeatureLines + proFeatureLines
-            case SubscriptionItem.max.id:
-                starterFeatureLines + maxFeatureLines(credits: maxCredits ?? MaxCreditTier.standard.credits)
-            case SubscriptionItem.max10x.id:
-                starterFeatureLines + maxFeatureLines(credits: maxCredits ?? MaxCreditTier.triple.credits)
-            default:
-                []
-        }
-    }
-
-    func planComparisonFeatureLines(for plan: SubscriptionItem, maxCredits: Int? = nil) -> [Feature] {
+    func planComparisonFeatureLines(for plan: SubscriptionItem) -> [Feature] {
         var features: [Feature] = [.completeCanvasWorkspace]
         if ExcalidrawZMCPServerController.isAvailable {
             features.append(mcpServicesFeature(for: plan))
         }
-        return features + featureLines(for: plan, maxCredits: maxCredits)
+        return features + featureLines(for: plan)
     }
-    
+
     var starterFeatureLines: [Feature] {
-        // Mac presents BYOK on the existing MCP row; iOS keeps its dedicated benefit.
         [
             .unlimitedCollaborationTools,
             .presentation
-        ] + (AIChatAvailability.isAvailable && !ExcalidrawZMCPServerController.isAvailable ? [.optimizedBYOK] : [])
-    }
-    
-    var proFeatureLines: [Feature] {
-        [
-            .proAICredits
-        ]
-    }
-    
-    func maxFeatureLines(credits: Int) -> [Feature] {
-        [
-            .maxAICredits(credits),
-            .extraHighModelCapability
         ]
     }
 }
@@ -731,30 +587,4 @@ struct PaywallAuroraBackground: View {
         }
         .allowsHitTesting(false)
     }
-}
-
-#if os(macOS)
-@available(macOS 14.0, *)
-private struct OpenAIUsageSettingsButton: View {
-    let onOpen: () -> Void
-    @Environment(\.openSettings) private var openSettings
-    
-    var body: some View {
-        Button {
-            SettingsRouter.shared.pendingRoute = .ai
-            SettingsRouter.shared.pendingAISettingsRoute = .usage
-            onOpen()
-            openSettings()
-        } label: {
-            Label(.localizable(.aiChatUsageTitle), systemSymbol: .gearshape)
-        }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.accessoryBar)
-    }
-}
-#endif
-
-
-#Preview {
-    Paywall()
 }

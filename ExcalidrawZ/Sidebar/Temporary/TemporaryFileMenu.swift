@@ -41,32 +41,12 @@ enum TemporaryFileActions {
             }
 
             fileState.temporaryFiles.removeAll { files.contains($0) }
-            deleteAIConversations(for: filesToClose)
             if fileState.temporaryFiles.isEmpty, fileState.currentActiveGroup == .temporary {
                 fileState.currentActiveGroup = nil
             }
         }
     }
 
-    private static func deleteAIConversations(for temporaryFiles: [URL]) {
-        Task.detached {
-            for file in temporaryFiles {
-                let scope = AIConversationFileScope(
-                    kind: .temporaryFile,
-                    id: file.absoluteString
-                )
-                do {
-                    try await PersistenceController.shared.aiConversationRepository
-                        .deleteConversations(forFileScope: scope)
-                    await AIChatPreferences.shared.deleteFileAccessOverride(for: scope)
-                } catch {
-                    temporaryFileMenuLogger.warning(
-                        "Failed to delete AI conversations for temporary file \(file): \(error)"
-                    )
-                }
-            }
-        }
-    }
 }
 
 
@@ -242,20 +222,7 @@ struct TemporaryFileMenuItems: View {
                         currentTemporaryFileID = id
                     }
                     if let scopeID = result.scopeID {
-                        do {
-                            let oldScope = AIConversationFileScope(kind: .temporaryFile, id: file.absoluteString)
-                            let newScope = AIConversationFileScope(kind: .libraryFile, id: scopeID)
-                            try await PersistenceController.shared.aiConversationRepository.rebindConversations(
-                                from: oldScope,
-                                to: newScope
-                            )
-                            await AIChatPreferences.shared.rebindFileAccessOverride(
-                                from: oldScope,
-                                to: newScope
-                            )
-                        } catch {
-                            temporaryFileMenuLogger.warning("Failed to rebind AI conversations for saved temporary file: \(error)")
-                        }
+                        MCPFileAccessGuard.rebindLegacyTemporaryFileOverride(from: file, toLibraryFileScopeID: scopeID)
                     }
                 }
                 
