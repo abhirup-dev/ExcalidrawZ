@@ -52,6 +52,7 @@ private struct BoardBrowser: View {
         let boards: [Board]
     }
     let initial: URL?
+    @StateObject private var comments = BoardComments()
     @State private var retry = 0
     @State private var input = ""
     @State private var boards: [Listing.Board] = []
@@ -69,13 +70,24 @@ private struct BoardBrowser: View {
                         ShareLink(item: initial)
                     }
                     Button("Open in Browser") { NSWorkspace.shared.open(initial) }
+                    if comments.ready {
+                        Button { comments.run("toggle") } label: {
+                            Label("Comments", systemImage: "bubble.left.and.bubble.right")
+                        }.keyboardShortcut("m", modifiers: [.command, .option])
+                    }
                 }.padding(8)
                 Divider()
                 if let problem {
                     Text(problem).padding()
                     Button("Retry") { self.problem = nil; retry += 1 }
                 }
-                LiveEditor(url: initial, problem: $problem).id(retry)
+                HSplitView {
+                    LiveEditor(url: initial, comments: comments, problem: $problem).id(retry)
+                        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                    if let state = comments.state, state.visible {
+                        BoardInspector(model: comments, state: state)
+                    }
+                }
             }.frame(minWidth: 680, minHeight: 440)
         } else {
             VStack(alignment: .leading, spacing: 12) {
@@ -116,6 +128,7 @@ private struct BoardBrowser: View {
 
 private struct LiveEditor: NSViewRepresentable {
     let url: URL
+    let comments: BoardComments
     @Binding var problem: String?
     final class Coordinator: NSObject, WKNavigationDelegate {
         @Binding var problem: String?
@@ -129,7 +142,10 @@ private struct LiveEditor: NSViewRepresentable {
     }
     func makeCoordinator() -> Coordinator { Coordinator($problem) }
     func makeNSView(context: Context) -> WKWebView {
-        let view = WKWebView()
+        let config = WKWebViewConfiguration()
+        config.userContentController.add(comments, name: "boardComments")
+        let view = WKWebView(frame: .zero, configuration: config)
+        comments.editor = view
         view.navigationDelegate = context.coordinator
         view.load(URLRequest(url: url))
         return view
