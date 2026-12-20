@@ -23,7 +23,15 @@ struct ContentViewDetail: View {
     @Binding var isSettingsPresented: Bool
 
     var body: some View {
+#if os(macOS)
+        if LiveBoards.enabled {
+            BoardWorkspace { splitViewsContent() }
+        } else {
+            splitViewsContent()
+        }
+#else
         splitViewsContent()
+#endif
     }
     
     private func applyToolStateWebCoordinator() {

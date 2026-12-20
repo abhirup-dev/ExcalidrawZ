@@ -37,6 +37,7 @@ struct ContentView: View {
     @State private var canvasPreferencesState = CanvasPreferencesState()
 
 #if canImport(AppKit)
+    @State private var workspace = LiveBoards()
     @State private var window: NSWindow?
 #elseif canImport(UIKit)
     @State private var window: UIWindow?
@@ -70,6 +71,18 @@ struct ContentView: View {
             .modifier(StartupSyncModifier())
             .modifier(CoreDataMigrationModifier())
             .environment(fileState)
+#if os(macOS)
+            .environment(workspace)
+            .handlesExternalEvents(preferring: ["agentboards"], allowing: ["*"])
+            .onOpenURL { url in
+                if url.scheme == "agentboards", let link = LiveBoards.parse(url.absoluteString) {
+                    workspace.show(link, in: fileState)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: LiveBoards.homeRequest)) { _ in
+                if window?.isKeyWindow == true { workspace.show(nil, in: fileState) }
+            }
+#endif
             .environment(exportState)
             .environment(layoutState)
             .environment(shareFileState)

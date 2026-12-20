@@ -138,20 +138,6 @@ struct ExcalidrawZApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-#if os(macOS)
-                .toolbar {
-                    if Bundle.main.bundleIdentifier == "dev.abhirup.agentboards" {
-                        Button { LiveBoards.show() } label: {
-                            Label("Live Boards", systemImage: "rectangle.connected.to.line.below")
-                        }.help("Live Boards (⇧⌘O)")
-                    }
-                }
-                .onOpenURL { url in
-                    if url.scheme == "agentboards", let board = LiveBoards.parse(url.absoluteString) {
-                        DispatchQueue.main.async { LiveBoards.show(board) }
-                    }
-                }
-#endif
                 .preferredColorScheme(appPrefernece.appearance.colorScheme)
                 .archiveFilesExporter(
                     isPresented: $isArchiveFilesExporterPresented,
@@ -193,7 +179,7 @@ struct ExcalidrawZApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {
                 if Bundle.main.bundleIdentifier == "dev.abhirup.agentboards" {
-                    Button("Live Boards…") { LiveBoards.show() }
+                    Button("Live Boards…") { NotificationCenter.default.post(name: LiveBoards.homeRequest, object: nil) }
                         .keyboardShortcut("o", modifiers: [.command, .shift])
                     Divider()
                 }

@@ -5,32 +5,43 @@ import WebKit
 // Live boards use the engine's own editor and persistent WebKit storage.
 // They never enter the document lifecycle or the local file database.
 @MainActor
-final class LiveBoards: NSObject, NSWindowDelegate {
-    private static let shared = LiveBoards()
-    private var windows: [NSUserInterfaceItemIdentifier: NSWindow] = [:]
+@Observable
+final class LiveBoards {
+    static let enabled = Bundle.main.bundleIdentifier == "dev.abhirup.agentboards"
+    static let homeRequest = Notification.Name("LiveBoardsHome")
+    static let local = URL(string: "http://127.0.0.1:3077")!
+    private static let remembered = "LiveBoardLinks"
+    private(set) var remote: [URL] = (UserDefaults.standard.stringArray(forKey: LiveBoards.remembered) ?? [])
+        .compactMap { LiveBoards.parse($0) }
+    private(set) var tabs: [URL] = []
+    var active: URL?
 
-    func windowWillClose(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, let key = window.identifier else { return }
-        windows.removeValue(forKey: key)
+    func show(_ url: URL?, in files: FileState) {
+        files.setActiveFile(nil)
+        files.setActiveGroupIfNeeded(nil)
+        if let url, !tabs.contains(url) {
+            tabs.append(url)
+            if (url.host != Self.local.host || url.port != Self.local.port), !remote.contains(url) {
+                remote.insert(url, at: 0)
+                saveLinks()
+            }
+        }
+        active = url
     }
 
-    static func show(_ link: URL? = nil) {
-        let key = NSUserInterfaceItemIdentifier(link?.absoluteString ?? "live-boards")
-        if let existing = shared.windows[key] {
-            existing.makeKeyAndOrderFront(nil)
-            return
-        }
-        let window = NSWindow(contentViewController: NSHostingController(rootView: BoardBrowser(initial: link)))
-        window.identifier = key
-        window.title = link.map { $0.lastPathComponent + " — " + ($0.host ?? "") } ?? "Live Boards"
-        window.contentMinSize = NSSize(width: 680, height: 440)
-        window.setContentSize(NSSize(width: 1100, height: 720))
-        window.center()
-        // ARC owns the lifetime. AppKit must not release it a second time on close.
-        window.isReleasedWhenClosed = false
-        window.delegate = shared
-        shared.windows[key] = window
-        window.makeKeyAndOrderFront(nil)
+    func forget(_ url: URL) {
+        remote.removeAll { $0 == url }
+        saveLinks()
+    }
+
+    private func saveLinks() {
+        UserDefaults.standard.set(remote.map(\.absoluteString), forKey: Self.remembered)
+    }
+
+    func close(_ url: URL) {
+        guard let index = tabs.firstIndex(of: url) else { return }
+        tabs.remove(at: index)
+        if active == url { active = tabs.isEmpty ? nil : tabs[min(index, tabs.count - 1)] }
     }
 
     static func parse(_ raw: String) -> URL? {
@@ -46,72 +57,148 @@ final class LiveBoards: NSObject, NSWindowDelegate {
     }
 }
 
-private struct BoardBrowser: View {
+struct BoardTabs: View {
+    @Environment(LiveBoards.self) private var workspace
+    @Environment(FileState.self) private var files
+    var body: some View {
+        ForEach(workspace.tabs, id: \.self) { link in
+            HStack(spacing: 4) {
+                Button { workspace.show(link, in: files) } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "rectangle.on.rectangle").frame(width: 24)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(link.lastPathComponent).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                            Text(link.host ?? "").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                Button { workspace.close(link) } label: { Image(systemName: "xmark").font(.caption) }
+                    .buttonStyle(.borderless).accessibilityLabel("Close " + link.lastPathComponent)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 7)
+            .background(workspace.active == link ? Color.accentColor.opacity(0.22) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 7))
+            .help(link.absoluteString)
+        }
+    }
+}
+
+struct BoardWorkspace<Documents: View>: View {
+    @Environment(LiveBoards.self) private var workspace
+    @Environment(FileState.self) private var files
+    @ViewBuilder let documents: () -> Documents
+    var body: some View {
+        let browsing = files.currentActiveFile == nil && files.currentActiveGroup == nil
+        ZStack {
+            if !browsing {
+                documents()
+            } else if workspace.active == nil {
+                BoardHome()
+            }
+            ForEach(workspace.tabs, id: \.self) { link in
+                let selected = browsing && workspace.active == link
+                BoardPage(initial: link, active: selected)
+                    .opacity(selected ? 1 : 0)
+                    .allowsHitTesting(selected)
+                    .accessibilityHidden(!selected)
+            }
+        }
+        .onChange(of: browsing) { _, home in if !home { workspace.active = nil } }
+    }
+}
+
+private struct BoardPage: View {
+    let initial: URL
+    let active: Bool
+    @StateObject private var comments = BoardComments()
+    @State private var retry = 0
+    @State private var problem: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(initial.lastPathComponent).font(.headline).textSelection(.enabled).lineLimit(2)
+                Spacer()
+                if initial.host != "127.0.0.1" && initial.host != "localhost" {
+                    ShareLink(item: initial)
+                }
+                Button("Open in Browser") { NSWorkspace.shared.open(initial) }
+                if comments.ready {
+                    Button { comments.run("toggle") } label: {
+                        Label("Comments", systemImage: "bubble.left.and.bubble.right")
+                    }
+                }
+            }.padding(8)
+            Divider()
+            if let problem {
+                Text(problem).padding()
+                Button("Retry") { self.problem = nil; retry += 1 }
+            }
+            HSplitView {
+                LiveEditor(url: initial, active: active, comments: comments, problem: $problem).id(retry)
+                    .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                if let state = comments.state, state.visible {
+                    BoardInspector(model: comments, state: state)
+                }
+            }
+        }.frame(minWidth: 680, minHeight: 440)
+    }
+}
+
+private struct BoardHome: View {
+    @Environment(LiveBoards.self) private var workspace
+    @Environment(FileState.self) private var files
     struct Listing: Decodable {
         struct Board: Decodable, Identifiable { let id: String }
         let boards: [Board]
     }
-    let initial: URL?
-    @StateObject private var comments = BoardComments()
-    @State private var retry = 0
     @State private var input = ""
     @State private var boards: [Listing.Board] = []
     @State private var problem: String?
-    private let local = URL(string: "http://127.0.0.1:3077")!
+    private let local = LiveBoards.local
 
     var body: some View {
-        if let initial {
-            VStack(spacing: 0) {
-                HStack {
-                    Button("Live Boards") { LiveBoards.show() }
-                    Text(initial.absoluteString).textSelection(.enabled).lineLimit(1)
-                    Spacer()
-                    if initial.host != "127.0.0.1" && initial.host != "localhost" {
-                        ShareLink(item: initial)
-                    }
-                    Button("Open in Browser") { NSWorkspace.shared.open(initial) }
-                    if comments.ready {
-                        Button { comments.run("toggle") } label: {
-                            Label("Comments", systemImage: "bubble.left.and.bubble.right")
-                        }.keyboardShortcut("m", modifiers: [.command, .option])
-                    }
-                }.padding(8)
-                Divider()
-                if let problem {
-                    Text(problem).padding()
-                    Button("Retry") { self.problem = nil; retry += 1 }
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Home").font(.largeTitle.bold())
+            HStack {
+                TextField("Paste a board link", text: $input).onSubmit(join)
+                Button("Open", action: join).disabled(LiveBoards.parse(input) == nil)
+            }
+            HStack {
+                Text("All boards").font(.headline)
+                Spacer()
+                Button("Refresh") { Task { await refresh() } }
+            }
+            if let problem { Text(problem).foregroundStyle(.secondary) }
+            List {
+                ForEach(workspace.remote, id: \.self) { link in
+                    boardRow(link, source: link.host ?? "")
+                        .contextMenu {
+                            Button("Remove from Home") { workspace.forget(link) }
+                                .disabled(workspace.tabs.contains(link))
+                        }
                 }
-                HSplitView {
-                    LiveEditor(url: initial, comments: comments, problem: $problem).id(retry)
-                        .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
-                    if let state = comments.state, state.visible {
-                        BoardInspector(model: comments, state: state)
-                    }
+                ForEach(boards) { board in
+                    boardRow(local.appendingPathComponent("b/" + board.id), source: "This Mac")
                 }
-            }.frame(minWidth: 680, minHeight: 440)
-        } else {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Live Boards").font(.largeTitle.bold())
-                HStack {
-                    TextField("Paste a board link", text: $input).onSubmit(join)
-                    Button("Open", action: join).disabled(LiveBoards.parse(input) == nil)
-                }
-                HStack {
-                    Text("On this Mac").font(.headline)
-                    Spacer()
-                    Button("Refresh") { Task { await refresh() } }
-                }
-                if let problem { Text(problem).foregroundStyle(.secondary) }
-                List(boards) { board in
-                    Button(board.id) { LiveBoards.show(local.appendingPathComponent("b/" + board.id)) }
-                        .buttonStyle(.link)
-                }
-            }.padding(24).frame(minWidth: 480, minHeight: 360).task { await refresh() }
-        }
+            }
+        }.padding(24).frame(minWidth: 480, minHeight: 360).task { await refresh() }
+    }
+
+    private func boardRow(_ link: URL, source: String) -> some View {
+        Button { workspace.show(link, in: files) } label: {
+            HStack {
+                Image(systemName: "rectangle.on.rectangle").foregroundStyle(.secondary)
+                Text(link.lastPathComponent).lineLimit(nil)
+                Spacer()
+                Text(source).font(.caption).foregroundStyle(.secondary)
+            }.padding(.vertical, 6).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 
     private func join() {
-        if let link = LiveBoards.parse(input) { LiveBoards.show(link) }
+        if let link = LiveBoards.parse(input) { workspace.show(link, in: files) }
     }
 
     private func refresh() async {
@@ -128,6 +215,7 @@ private struct BoardBrowser: View {
 
 private struct LiveEditor: NSViewRepresentable {
     let url: URL
+    let active: Bool
     let comments: BoardComments
     @Binding var problem: String?
     final class Coordinator: NSObject, WKNavigationDelegate {
@@ -150,6 +238,8 @@ private struct LiveEditor: NSViewRepresentable {
         view.load(URLRequest(url: url))
         return view
     }
-    func updateNSView(_ view: WKWebView, context: Context) {}
+    func updateNSView(_ view: WKWebView, context: Context) {
+        view.isHidden = !active
+    }
 }
 #endif

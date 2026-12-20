@@ -13,6 +13,12 @@ import ChocofordEssentials
 import ChocofordUI
 
 struct GroupListView: View {
+#if os(macOS)
+    @Environment(LiveBoards.self) private var workspace
+    private var showingBoard: Bool { workspace.active != nil }
+#else
+    private var showingBoard: Bool { false }
+#endif
     @AppStorage("FolderStructureStyle") private var folderStyle: FolderStructureStyle = .disclosureGroup
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
@@ -58,6 +64,9 @@ struct GroupListView: View {
                             VStack(spacing: usesTouchSidebarLayout ? 12 : 8) {
                                 VStack(spacing: 0) {
                                     Button {
+#if os(macOS)
+                                        workspace.active = nil
+#endif
                                         fileState.setActiveFile(nil)
                                         fileState.setActiveGroupIfNeeded(nil)
                                     } label: {
@@ -69,11 +78,14 @@ struct GroupListView: View {
                                     }
                                     .buttonStyle(
                                         .excalidrawSidebarRow(
-                                            isSelected: fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil,
+                                            isSelected: !showingBoard && fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil,
                                             isMultiSelected: false
                                         )
                                     )
                                     .id("home")
+#if os(macOS)
+                                    if LiveBoards.enabled { BoardTabs() }
+#endif
                                 
                                     Button {
                                         fileState.setActiveFile(nil)
