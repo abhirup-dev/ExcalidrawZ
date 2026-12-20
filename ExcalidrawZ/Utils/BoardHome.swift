@@ -41,6 +41,7 @@ struct BoardHome: View {
     @State private var scope = Scope.all
     @State private var alphabetical = false
     @State private var loading = true
+    @State private var loaded = false
     @State private var localOffline = false
     @State private var refreshID = 0
     @State private var copied: URL?
@@ -68,11 +69,12 @@ struct BoardHome: View {
 
     var body: some View {
         let rows = visible
+        let canOpen = LiveBoards.parse(input) != nil
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Home").font(.largeTitle.bold())
-                    Text("\(entries.count) boards   ·   \(workspace.tabs.count) open   ·   \(entries.filter { !$0.local }.count) remote")
+                    Text(loaded ? "\(entries.count) boards   ·   \(workspace.tabs.count) open   ·   \(entries.filter { !$0.local }.count) remote" : "Loading boards…")
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -83,7 +85,8 @@ struct BoardHome: View {
             HStack {
                 Image(systemName: "link").foregroundStyle(.secondary)
                 TextField("Paste a board link", text: $input).textFieldStyle(.plain).onSubmit(join)
-                Button("Open", action: join).buttonStyle(.borderedProminent).disabled(LiveBoards.parse(input) == nil)
+                Button("Open", action: join).buttonStyle(.borderedProminent).disabled(!canOpen)
+                    .opacity(canOpen ? 1 : 0.5)
             }.padding(9).background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
             if localOffline { Label("Local engine unavailable", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             ViewThatFits(in: .horizontal) {
@@ -137,14 +140,26 @@ struct BoardHome: View {
         } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }.fixedSize()
     }
 
+    private func activity(_ info: Directory.Info, compact: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(info.elements == 1 ? "1 element" : "\(info.elements) elements")
+            Text(info.viewers == 1 ? "1 viewer" : "\(info.viewers) viewers")
+            if let count = info.openComments {
+                Text("\(count) unresolved").foregroundStyle(count > 0 ? Color.accentColor : Color.secondary)
+            }
+            if !compact, let rev = info.rev { Text("Rev \(rev)") }
+        }
+    }
+
     private func row(_ item: HomeEntry) -> some View {
         HStack(spacing: 12) {
             Button { workspace.show(item.id, in: files) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: item.local ? "desktopcomputer" : "network")
-                        .font(.title3).foregroundStyle(item.local ? Color.blue : Color.teal)
-                        .frame(width: 36, height: 36)
-                        .background((item.local ? Color.blue : Color.teal).opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                    VStack(spacing: 3) {
+                        Image(systemName: item.local ? "desktopcomputer" : "network")
+                            .font(.title3).accessibilityHidden(true)
+                        Text(item.local ? "Local" : "Remote").font(.caption2)
+                    }.foregroundStyle(.secondary).frame(width: 48)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text(item.name).font(.headline).lineLimit(2)
@@ -155,14 +170,9 @@ struct BoardHome: View {
                         Text(item.id.absoluteString).font(.caption.monospaced()).foregroundStyle(.secondary)
                             .lineLimit(1).truncationMode(.middle)
                         if let info = item.info {
-                            HStack(spacing: 12) {
-                                Label("\(info.elements)", systemImage: "square.on.circle").help("Canvas elements")
-                                Label("\(info.viewers)", systemImage: "person.2").help("Connected viewers")
-                                if let count = info.openComments {
-                                    Label("\(count)", systemImage: "bubble.left")
-                                        .foregroundStyle(count > 0 ? Color.accentColor : Color.secondary).help("Unresolved threads")
-                                }
-                                if let rev = info.rev { Text("Rev \(rev)") }
+                            ViewThatFits(in: .horizontal) {
+                                activity(info, compact: false).fixedSize()
+                                activity(info, compact: true)
                             }.font(.caption).foregroundStyle(.secondary)
                         }
                     }
@@ -226,11 +236,11 @@ struct BoardHome: View {
                         fresh.append(HomeEntry(id: link, info: nil, local: false, unavailable: true))
                     }
                 }
-                if entries.isEmpty { entries = fresh }
+                if !loaded && origin == local { entries = fresh }
             }
             if !Task.isCancelled { entries = fresh }
         }
-        if !Task.isCancelled { loading = false }
+        if !Task.isCancelled { loading = false; loaded = true }
     }
 }
 #endif
