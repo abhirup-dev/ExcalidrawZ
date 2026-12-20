@@ -5,10 +5,18 @@ import WebKit
 // Live boards use the engine's own editor and persistent WebKit storage.
 // They never enter the document lifecycle or the local file database.
 @MainActor
-enum LiveBoards {
+final class LiveBoards: NSObject, NSWindowDelegate {
+    private static let shared = LiveBoards()
+    private var windows: [NSUserInterfaceItemIdentifier: NSWindow] = [:]
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, let key = window.identifier else { return }
+        windows.removeValue(forKey: key)
+    }
+
     static func show(_ link: URL? = nil) {
         let key = NSUserInterfaceItemIdentifier(link?.absoluteString ?? "live-boards")
-        if let existing = NSApp.windows.first(where: { $0.identifier == key }) {
+        if let existing = shared.windows[key] {
             existing.makeKeyAndOrderFront(nil)
             return
         }
@@ -18,7 +26,10 @@ enum LiveBoards {
         window.contentMinSize = NSSize(width: 680, height: 440)
         window.setContentSize(NSSize(width: 1100, height: 720))
         window.center()
-        window.isReleasedWhenClosed = true
+        // ARC owns the lifetime. AppKit must not release it a second time on close.
+        window.isReleasedWhenClosed = false
+        window.delegate = shared
+        shared.windows[key] = window
         window.makeKeyAndOrderFront(nil)
     }
 
