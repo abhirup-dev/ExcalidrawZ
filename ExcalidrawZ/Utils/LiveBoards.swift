@@ -29,8 +29,12 @@ final class LiveBoards {
         active = url
     }
 
-    func forget(_ url: URL) {
-        remote.removeAll { $0 == url }
+    static func origin(_ url: URL) -> URL {
+        url.deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    func forgetServer(_ url: URL) {
+        remote.removeAll { Self.origin($0) == Self.origin(url) }
         saveLinks()
     }
 
@@ -143,73 +147,6 @@ private struct BoardPage: View {
                 }
             }
         }.frame(minWidth: 680, minHeight: 440)
-    }
-}
-
-private struct BoardHome: View {
-    @Environment(LiveBoards.self) private var workspace
-    @Environment(FileState.self) private var files
-    struct Listing: Decodable {
-        struct Board: Decodable, Identifiable { let id: String }
-        let boards: [Board]
-    }
-    @State private var input = ""
-    @State private var boards: [Listing.Board] = []
-    @State private var problem: String?
-    private let local = LiveBoards.local
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Home").font(.largeTitle.bold())
-            HStack {
-                TextField("Paste a board link", text: $input).onSubmit(join)
-                Button("Open", action: join).disabled(LiveBoards.parse(input) == nil)
-            }
-            HStack {
-                Text("All boards").font(.headline)
-                Spacer()
-                Button("Refresh") { Task { await refresh() } }
-            }
-            if let problem { Text(problem).foregroundStyle(.secondary) }
-            List {
-                ForEach(workspace.remote, id: \.self) { link in
-                    boardRow(link, source: link.host ?? "")
-                        .contextMenu {
-                            Button("Remove from Home") { workspace.forget(link) }
-                                .disabled(workspace.tabs.contains(link))
-                        }
-                }
-                ForEach(boards) { board in
-                    boardRow(local.appendingPathComponent("b/" + board.id), source: "This Mac")
-                }
-            }
-        }.padding(24).frame(minWidth: 480, minHeight: 360).task { await refresh() }
-    }
-
-    private func boardRow(_ link: URL, source: String) -> some View {
-        Button { workspace.show(link, in: files) } label: {
-            HStack {
-                Image(systemName: "rectangle.on.rectangle").foregroundStyle(.secondary)
-                Text(link.lastPathComponent).lineLimit(nil)
-                Spacer()
-                Text(source).font(.caption).foregroundStyle(.secondary)
-            }.padding(.vertical, 6).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-
-    private func join() {
-        if let link = LiveBoards.parse(input) { workspace.show(link, in: files) }
-    }
-
-    private func refresh() async {
-        do {
-            let (data, _) = try await URLSession.shared.data(from: local.appendingPathComponent("v2/boards"))
-            boards = try JSONDecoder().decode(Listing.self, from: data).boards
-            problem = boards.isEmpty ? "No local boards yet." : nil
-        } catch {
-            boards = []
-            problem = "Could not load local boards. You can still open a remote link."
-        }
     }
 }
 

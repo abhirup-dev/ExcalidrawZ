@@ -2,7 +2,7 @@
 # excalidraw-engine scripts/release.sh builds agent-boards-bridge.js from src/excalidrawz/entry.ts.
 # The build checks an explicit artifact (AGENT_BOARDS_BRIDGE) against the checksum only; release,
 # revision and bun record how the artifact was produced.
-release=v0.2.2
-revision=23d0be103dc4cfcc4be97b77c6fdeafe84be2d46
+release=v0.2.5
+revision=11df30ab4f77ff4b58ae3955ada1b7035626bc1f
 bun=1.5.0
-agent-boards-bridge.js=sha256:13c64bc5e5ec1658e1e28b1e8b4774279d58755f9f5e4793270af35dd977f630
+agent-boards-bridge.js=sha256:ef1c8f891cf853cb9cf44e5bd755be0c08b613d1f7b804ab8d03e6a9a80c0c9d
