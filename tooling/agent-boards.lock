@@ -1,0 +1,9 @@
+# Pin for the Agent Boards bridge bundle that tooling/build-agent-boards.sh embeds as agent-sync.js.
+# excalidraw-engine scripts/release.sh builds agent-boards-bridge.js from src/excalidrawz/entry.ts.
+# The build checks an explicit artifact (AGENT_BOARDS_BRIDGE) against the checksum only; release,
+# revision and bun record how the artifact was produced.
+# No release is published yet: v0.0.0-check-8c08137 is a private dry-run and nothing is downloaded.
+release=v0.0.0-check-8c08137
+revision=8c0813789a8d5751a178437271f02bd1f8b368a1
+bun=1.5.0
+agent-boards-bridge.js=sha256:497257bfb5561ec581e94bb5b755cd9e123a882c2be4a637cb121c1a1f0f34c8
