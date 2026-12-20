@@ -231,6 +231,12 @@ struct ContentView: View {
     }
     private func handleToggleInspector(_ notification: Notification) {
         guard window?.isKeyWindow == true else { return }
+#if os(macOS)
+        // Live boards handle Library via BoardPage; leave desktop document behavior unchanged.
+        if LiveBoards.enabled && workspace.active != nil && fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil {
+            return
+        }
+#endif
         layoutState.toggleInspector()
     }
     

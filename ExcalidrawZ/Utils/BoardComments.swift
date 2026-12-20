@@ -62,6 +62,16 @@ final class BoardComments: NSObject, ObservableObject, WKScriptMessageHandler {
         }
     }
 
+    @discardableResult
+    func toggle(_ command: String) -> Task<Bool, Never> {
+        Task {
+            let handled = try? await editor?.callAsyncJavaScript(
+                "return typeof window[command] === 'function' && Boolean(window[command]())",
+                arguments: ["command": command], in: nil, contentWorld: .page)
+            return handled as? Bool == true
+        }
+    }
+
     func send(_ key: String) {
         guard let editor, !sending, let text = drafts[key], !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         sending = true

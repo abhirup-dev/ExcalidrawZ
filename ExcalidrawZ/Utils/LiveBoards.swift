@@ -62,6 +62,8 @@ final class LiveBoards {
               c.query == nil, c.fragment == nil,
               c.path.range(of: #"^/b/[A-Za-z0-9][A-Za-z0-9._-]{0,63}/?$"#, options: .regularExpression) != nil
         else { return nil }
+        c.scheme = c.scheme?.lowercased()
+        c.host = c.host?.lowercased()
         if c.scheme == "agentboards" { c.scheme = "http" }
         guard c.scheme == "http" || c.scheme == "https" else { return nil }
         if c.path.hasSuffix("/") { c.path.removeLast() }
@@ -132,9 +134,6 @@ private struct BoardPage: View {
             HStack {
                 Text(initial.lastPathComponent).font(.headline).textSelection(.enabled).lineLimit(2)
                 Spacer()
-                if initial.host != "127.0.0.1" && initial.host != "localhost" {
-                    ShareLink(item: initial)
-                }
                 Button("Open in Browser") { NSWorkspace.shared.open(initial) }
                 if comments.ready {
                     Button { comments.run("toggle") } label: {
@@ -155,6 +154,14 @@ private struct BoardPage: View {
                 }
             }
         }.frame(minWidth: 680, minHeight: 440)
+        .onReceive(NotificationCenter.default.publisher(for: .toggleInspector)) { _ in
+            guard active, comments.editor?.window?.isKeyWindow == true else { return }
+            comments.toggle("toggleBoardLibrary")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .toggleShare)) { _ in
+            guard active, comments.editor?.window?.isKeyWindow == true else { return }
+            comments.toggle("toggleBoardShare")
+        }
     }
 }
 
@@ -178,6 +185,7 @@ private struct LiveEditor: NSViewRepresentable {
         let config = WKWebViewConfiguration()
         config.userContentController.add(comments, name: "boardComments")
         let view = WKWebView(frame: .zero, configuration: config)
+        view.allowsBackForwardNavigationGestures = false
         comments.editor = view
         view.navigationDelegate = context.coordinator
         view.load(URLRequest(url: url))
@@ -185,6 +193,10 @@ private struct LiveEditor: NSViewRepresentable {
     }
     func updateNSView(_ view: WKWebView, context: Context) {
         view.isHidden = !active
+    }
+    static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
+        view.navigationDelegate = nil
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "boardComments")
     }
 }
 #endif

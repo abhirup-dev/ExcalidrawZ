@@ -292,9 +292,11 @@ struct ExcalidrawZApp: App {
                 }
             }
 
-            CommandGroup(after: .help) {
-                // Upstream's release notes describe ExcalidrawZ, not the fork.
-                if !LiveBoards.enabled {
+            if LiveBoards.enabled {
+                // Remove macOS's default empty Help item and upstream release notes.
+                CommandGroup(replacing: .help) {}
+            } else {
+                CommandGroup(after: .help) {
                     Button {
                         NotificationCenter.default.post(name: .toggleWhatsNewSheet, object: nil)
                     } label: {

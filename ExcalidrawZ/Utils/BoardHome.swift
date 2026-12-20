@@ -151,6 +151,12 @@ struct BoardHome: View {
         }
     }
 
+    static func activityText(for date: Date, relativeTo now: Date = .now) -> String {
+        now.timeIntervalSince(date) < 60
+            ? "Just now"
+            : date.formatted(.relative(presentation: .numeric))
+    }
+
     private func row(_ item: HomeEntry) -> some View {
         HStack(spacing: 12) {
             Button { workspace.show(item.id, in: files) } label: {
@@ -179,7 +185,7 @@ struct BoardHome: View {
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 4) {
                         if item.activity > 0 {
-                            Text(item.date.formatted(.relative(presentation: .numeric))).font(.callout.weight(.medium))
+                            Text(Self.activityText(for: item.date)).font(.callout.weight(.medium))
                                 .help(item.date.formatted(date: .complete, time: .standard))
                             Text(item.info?.lastEditedAt != nil ? "Last edited" : (item.info?.rev == 0 ? "Created" : "Updated"))
                                 .font(.caption).foregroundStyle(.secondary)
