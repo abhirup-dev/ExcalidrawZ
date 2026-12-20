@@ -1578,8 +1578,9 @@ final class FileState {
                 logger.debug("Background appState-only file update saved: \(fileName)")
 
             case .localFile(let url, _, _, let accessStore):
-                try await writeCapturedLocalContent(content, to: url, accessStore: accessStore)
-                logger.debug("Background appState-only local file update saved: \(url.lastPathComponent)")
+                if try await writeCapturedLocalContent(content, to: url, accessStore: accessStore) {
+                    logger.debug("Background appState-only local file update saved: \(url.lastPathComponent)")
+                }
 
             case .collaborationFile:
                 break
@@ -1592,25 +1593,29 @@ final class FileState {
         }
     }
 
+    /// Saves `content` to a local file as part of a captured background update.
+    /// - Returns: `false` when the write was skipped for a live Agent board (launch
+    ///   link); `true` when `content` was saved to `url`.
     private static func writeCapturedLocalContent(
         _ content: Data,
         to url: URL,
         accessStore: OpenInPlaceAccessStore?,
         modificationDateLogger: Logger? = nil
-    ) async throws {
+    ) async throws -> Bool {
 #if DEBUG && os(macOS)
         guard ExcalidrawCore.agentBoard(for: url) == nil else {
             Logger(label: "FileState").debug("Skipped Agent board snapshot write: \(url.lastPathComponent)")
-            return
+            return false
         }
 #endif
-        if try await accessStore?.save(content, to: url) == true { return }
+        if try await accessStore?.save(content, to: url) == true { return true }
         try await LocalFolder.withSecurityScopedAccessToContainingFolder(for: url) {
             try await FileCoordinator.shared.coordinatedWrite(url: url, data: content, requiresExistingFile: true)
             if let modificationDateLogger {
                 touchLocalFileModificationDate(url, logger: modificationDateLogger)
             }
         }
+        return true
     }
 
     private static func saveCapturedLocalCanvasUpdate(
@@ -1625,12 +1630,18 @@ final class FileState {
         try file.updateContentFilesFromFiles()
         guard let data = file.content else { throw AppError.fileError(.notFound) }
 
-        try await writeCapturedLocalContent(
+        let didWrite = try await writeCapturedLocalContent(
             data,
             to: url,
             accessStore: openInPlaceAccessStore,
             modificationDateLogger: logger
         )
+
+        // The app never saves a live Agent board, so it keeps no history for it either.
+        guard didWrite else {
+            logger.debug("Skipped Agent board checkpoint: \(url.lastPathComponent)")
+            return
+        }
 
         guard !suppressCheckpoint else {
             logger.debug("Background captured local file update saved without checkpoint: \(url.lastPathComponent)")
@@ -1684,12 +1695,13 @@ final class FileState {
             case .localFile(let url), .temporaryFile(let url):
                 enqueueCanvasWrite(for: activeFile.id) {
                     do {
-                        try await Self.writeCapturedLocalContent(
+                        if try await Self.writeCapturedLocalContent(
                             content,
                             to: url,
                             accessStore: self.openInPlaceAccessStore
-                        )
-                        self.logger.debug("AppState-only local file update saved")
+                        ) {
+                            self.logger.debug("AppState-only local file update saved")
+                        }
                     } catch {
                         self.logger.error("Failed to update appState-only local file \(url.lastPathComponent): \(error)")
                     }
