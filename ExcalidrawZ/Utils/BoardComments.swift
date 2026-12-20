@@ -179,23 +179,36 @@ struct BoardInspector: View {
 
     private var composer: some View {
         let key = state.draftKey
+        let needsTarget = state.composing && state.targets.isEmpty
         return VStack(alignment: .leading, spacing: 8) {
-            if state.composing {
-                Text(state.targets.isEmpty ? "Select a shape on the canvas" : state.targets.map(\.label).joined(separator: ", "))
+            if state.picking {
+                Text("Click a shape to add a reference.").font(.callout)
+            } else if needsTarget {
+                if state.layer {
+                    Text("Click a shape on the canvas to attach this comment.").font(.callout)
+                } else {
+                    Button("Enable shape selection") { model.run("toggleLayer") }
+                }
+            } else if state.composing {
+                Text("Comment on " + state.targets.map(\.label).joined(separator: ", "))
                     .font(.callout).lineLimit(2)
             }
             ForEach(model.links[key] ?? [], id: \.self) { id in
-                Button("Remove link · " + state.label(id)) { model.links[key]?.removeAll { $0 == id } }
+                Button("Remove reference · " + state.label(id)) { model.links[key]?.removeAll { $0 == id } }
             }
             TextField(state.composing ? "Add a comment…" : "Reply…", text: Binding(get: { model.drafts[key] ?? "" }, set: { model.drafts[key] = $0 }), axis: .vertical)
                 .lineLimit(2...6).textFieldStyle(.roundedBorder).disabled(model.sending)
             HStack {
-                Button { model.run("pick") } label: { Image(systemName: "link") }.help("Link a shape")
+                if !needsTarget {
+                    Button { model.run("pick") } label: { Image(systemName: "link") }
+                        .accessibilityLabel("Add a shape reference")
+                        .help("Reference another shape without changing the comment target")
+                }
                 Spacer()
                 Button("Cancel") { model.run("select", [NSNull()]) }
                 Button(state.composing ? "Comment" : "Reply") { model.send(key) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.sending || !state.status.isEmpty || (state.composing && state.targets.isEmpty) ||
+                    .disabled(model.sending || !state.status.isEmpty || needsTarget ||
                         (model.drafts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }.padding()
