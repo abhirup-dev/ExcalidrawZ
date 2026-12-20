@@ -180,6 +180,9 @@ struct BoardInspector: View {
     private var composer: some View {
         let key = state.draftKey
         let needsTarget = state.composing && state.targets.isEmpty
+        // One gate drives both the accessibility state and the dimmed paint (audit 2).
+        let canSubmit = !(model.sending || !state.status.isEmpty || needsTarget ||
+            (model.drafts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         return VStack(alignment: .leading, spacing: 8) {
             if state.picking {
                 Text("Click a shape to add a reference.").font(.callout)
@@ -208,8 +211,8 @@ struct BoardInspector: View {
                 Button("Cancel") { model.run("select", [NSNull()]) }
                 Button(state.composing ? "Comment" : "Reply") { model.send(key) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(model.sending || !state.status.isEmpty || needsTarget ||
-                        (model.drafts[key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canSubmit)
+                    .opacity(canSubmit ? 1 : 0.5)
             }
         }.padding()
     }

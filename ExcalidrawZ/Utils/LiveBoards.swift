@@ -29,6 +29,14 @@ final class LiveBoards {
         active = url
     }
 
+    /// Moves `delta` positions through the open boards, wrapping at both ends.
+    /// From Home or a document, +1 opens the first board and -1 the last one.
+    func step(_ delta: Int, in files: FileState) {
+        guard !tabs.isEmpty else { return }
+        let current = active.flatMap { tabs.firstIndex(of: $0) } ?? (delta > 0 ? -1 : tabs.count)
+        show(tabs[(current + delta + tabs.count) % tabs.count], in: files)
+    }
+
     static func origin(_ url: URL) -> URL {
         url.deletingLastPathComponent().deletingLastPathComponent()
     }

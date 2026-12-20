@@ -128,6 +128,11 @@ struct ExcalidrawZApp: App {
     @State private var updateChecker = UpdateChecker()
 #endif
     @State private var lockedContentState = LockedContentStateStore()
+#if os(macOS)
+    // Board commands act on the key window's scene only.
+    @FocusedValue(\.liveBoards) private var liveBoards: LiveBoards?
+    @FocusedValue(\.boardStep) private var boardStep: ((Int) -> Void)?
+#endif
 
     @State private var isArchiveFilesExporterPresented = false
 
@@ -274,11 +279,27 @@ struct ExcalidrawZApp: App {
                 .keyboardShortcut("V", modifiers: [.command, .shift])
             }
 
+            CommandGroup(after: .windowArrangement) {
+                // The system's tab items only drive native window tabs, not live boards.
+                if LiveBoards.enabled {
+                    Button("Show Previous Board") { boardStep?(-1) }
+                        .keyboardShortcut("[", modifiers: [.command, .shift])
+                        .disabled(liveBoards?.tabs.isEmpty ?? true)
+
+                    Button("Show Next Board") { boardStep?(1) }
+                        .keyboardShortcut("]", modifiers: [.command, .shift])
+                        .disabled(liveBoards?.tabs.isEmpty ?? true)
+                }
+            }
+
             CommandGroup(after: .help) {
-                Button {
-                    NotificationCenter.default.post(name: .toggleWhatsNewSheet, object: nil)
-                } label: {
-                    Text(.localizable(.whatsNewTitle))
+                // Upstream's release notes describe ExcalidrawZ, not the fork.
+                if !LiveBoards.enabled {
+                    Button {
+                        NotificationCenter.default.post(name: .toggleWhatsNewSheet, object: nil)
+                    } label: {
+                        Text(.localizable(.whatsNewTitle))
+                    }
                 }
             }
 
@@ -333,3 +354,21 @@ fileprivate extension Scene {
         }
     }
 }
+
+#if os(macOS)
+private struct LiveBoardsFocusedValueKey: FocusedValueKey { typealias Value = LiveBoards }
+private struct BoardStepFocusedValueKey: FocusedValueKey { typealias Value = (Int) -> Void }
+
+extension FocusedValues {
+    /// The key window's live board workspace.
+    var liveBoards: LiveBoards? {
+        get { self[LiveBoardsFocusedValueKey.self] }
+        set { self[LiveBoardsFocusedValueKey.self] = newValue }
+    }
+    /// Steps the key window through its open boards: +1 next, -1 previous.
+    var boardStep: ((Int) -> Void)? {
+        get { self[BoardStepFocusedValueKey.self] }
+        set { self[BoardStepFocusedValueKey.self] = newValue }
+    }
+}
+#endif

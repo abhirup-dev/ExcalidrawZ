@@ -73,6 +73,9 @@ struct ContentView: View {
             .environment(fileState)
 #if os(macOS)
             .environment(workspace)
+            // Board menu commands and ⌘⇧[ / ⌘⇧] follow the key window only.
+            .focusedSceneValue(\.liveBoards, workspace)
+            .focusedSceneValue(\.boardStep) { workspace.step($0, in: fileState) }
             .handlesExternalEvents(preferring: ["agentboards"], allowing: ["*"])
             .onOpenURL { url in
                 if url.scheme == "agentboards", let link = LiveBoards.parse(url.absoluteString) {
