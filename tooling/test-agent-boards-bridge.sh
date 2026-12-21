@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the engine asset step of build-agent-boards.sh against a temporary target. No network, no app
-# build and no toolchain: gh is a stand-in that records the release download it was asked for.
+# build and no toolchain: curl is a stand-in that records the release download it was asked for.
 # Usage: test-agent-boards-bridge.sh [asset-dir]  Also stages a real asset directory against the committed lock.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,10 +22,16 @@ writelock() {
     "$(sum "$work/release/agent-boards-bridge.js")" "$(sum "$work/release/agent-comments.js")" > "$lock"
 }
 writelock
-# gh stand-in: records the call and copies the fixture release into --dir. GH_FAIL makes it fail.
-export STUB_LOG=$work/gh.log RELEASE_DIR=$work/release
-printf '#!/bin/bash\necho "gh $*" >> "$STUB_LOG"\n[[ -z "${GH_FAIL:-}" ]] || exit 1\nwhile [[ $# -gt 0 ]]; do [[ $1 == --dir ]] && cp "$RELEASE_DIR"/* "$2"; shift; done\n' > "$work/bin/gh"
-chmod +x "$work/bin/gh"
+# Exercise both anonymous release downloads without a network connection.
+export STUB_LOG=$work/curl.log RELEASE_DIR=$work/release
+cat > "$work/bin/curl" <<'STUB'
+#!/bin/bash
+echo "$*" >> "$STUB_LOG"
+[[ -z "${FETCH_FAIL:-}" ]] || exit 1
+while [[ $1 != -o && $# -gt 0 ]]; do shift; done
+cp "$RELEASE_DIR/${3##*/}" "$2"
+STUB
+chmod +x "$work/bin/curl"
 export PATH=$work/bin:$PATH
 unset AGENT_BOARDS_ASSETS EXCALIDRAW_ENGINE AGENT_BOARDS_BRIDGE
 failed=0
@@ -43,23 +49,24 @@ staged() { cmp -s "$work/release/agent-boards-bridge.js" "$target/agent-sync.js"
 # Release download.
 stage 'the locked release is downloaded and verified' 0 verified "$build" --assets "$target"
 assert 'the bridge becomes agent-sync.js, comments keeps its name' staged
-assert 'gh is asked for the locked repo and release' grep -qF 'gh release download v9.9.9 --repo example/engine' "$STUB_LOG"
-assert 'and for exactly the two assets' grep -qF -- '--pattern agent-boards-bridge.js --pattern agent-comments.js' "$STUB_LOG"
-rm -rf "$target"; mkdir "$target"
+for name in agent-boards-bridge.js agent-comments.js; do
+  assert "download $name from locked release" grep -qF "https://github.com/example/engine/releases/download/v9.9.9/$name" "$STUB_LOG"
+done
 echo 'tampered' > "$work/release/agent-comments.js"
+rm -rf "$target"; mkdir "$target"
 echo stale > "$target/agent-sync.js"
 stage 'a release asset that differs from the lock is rejected' 1 'agent-comments.js does not match' "$build" --assets "$target"
 assert 'a rejected release writes neither file' test "$(cat "$target/agent-sync.js")" = stale -a ! -e "$target/agent-comments.js"
 echo 'window.agentComments = {}' > "$work/release/agent-comments.js"
 rm -rf "$target"; mkdir "$target"
-stage 'a failed download is reported' 1 'Could not download' env GH_FAIL=1 "$build" --assets "$target"
+stage 'a failed download is reported' 1 'Could not download' env FETCH_FAIL=1 "$build" --assets "$target"
 assert 'and leaves no files' test -z "$(ls "$target")"
 
 # Offline asset directory: same verification, no download.
 rm -f "$STUB_LOG"
 stage 'an offline asset directory is embedded' 0 verified env AGENT_BOARDS_ASSETS="$work/assets" "$build" --assets "$target"
 assert 'the offline files are copied byte for byte' staged
-assert 'without calling gh' test ! -e "$STUB_LOG"
+assert 'without calling curl' test ! -e "$STUB_LOG"
 echo ' ' >> "$work/assets/agent-boards-bridge.js"
 rm -rf "$target"; mkdir "$target"
 stage 'a corrupt offline bridge is rejected' 1 'agent-boards-bridge.js does not match' env AGENT_BOARDS_ASSETS="$work/assets" "$build" --assets "$target"
@@ -86,7 +93,7 @@ touch "$work/excalidraw-engine/src/excalidrawz/sync.js"
 rm -f "$STUB_LOG"
 echo 'tampered' > "$work/release/agent-comments.js"
 stage 'a sibling engine checkout and EXCALIDRAW_ENGINE are ignored' 1 'does not match' env EXCALIDRAW_ENGINE="$work/excalidraw-engine" "$build" --assets "$target"
-assert 'the release is still what is checked' grep -qF 'gh release download' "$STUB_LOG"
+assert 'the release is still what is checked' grep -qF 'releases/download/' "$STUB_LOG"
 assert 'the script has no engine checkout path' test -z "$(grep -n -E 'EXCALIDRAW_ENGINE|bun build|excalidraw-engine' "$build")"
 
 if [[ -n "${1:-}" ]]; then

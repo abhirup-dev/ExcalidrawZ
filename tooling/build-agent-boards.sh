@@ -25,9 +25,10 @@ stage_assets() (
     [[ -n "$repo" && -n "$release" ]] || { echo "$lock needs repo and release." >&2; exit 1; }
     src=$tmp/release
     mkdir "$src"
-    gh release download "$release" --repo "$repo" --dir "$src" \
-      --pattern agent-boards-bridge.js --pattern agent-comments.js \
-      || { echo "Could not download $repo $release." >&2; exit 1; }
+    for name in agent-boards-bridge.js agent-comments.js; do
+      curl -fsSL --retry 2 -o "$src/$name" "https://github.com/$repo/releases/download/$release/$name" \
+        || { echo "Could not download $repo $release/$name." >&2; exit 1; }
+    done
   fi
   # Verify both assets before writing either.
   for name in agent-boards-bridge.js agent-comments.js; do

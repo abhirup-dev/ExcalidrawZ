@@ -2,10 +2,9 @@
 # agent-boards-bridge.js is staged as agent-sync.js, agent-comments.js under its own name.
 # The build downloads the release (or reads AGENT_BOARDS_ASSETS) and checks both assets against the checksums only;
 # repo, release, revision and bun record how the artifacts were produced.
-# PROVISIONAL: revision and checksums are placeholders until the v0.3.0 artifacts are built.
 repo=abhirup-dev/excalidraw-engine
 release=v0.3.0
-revision=0000000000000000000000000000000000000000
+revision=80b9e04e0a6e9ca5089e67c233937bd6e42c71bb
 bun=1.5.0
-agent-boards-bridge.js=sha256:0000000000000000000000000000000000000000000000000000000000000000
-agent-comments.js=sha256:0000000000000000000000000000000000000000000000000000000000000000
+agent-boards-bridge.js=sha256:41a5145ae223e7812b1be678ebb590cf9b14a547c8db867ee1735b5ecd71dd1a
+agent-comments.js=sha256:a03d6dfb78eb47885460c45897a1c4367603047ee3cc9e0c23c06667c56d9b1c
