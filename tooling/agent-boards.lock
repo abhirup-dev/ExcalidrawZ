@@ -1,8 +1,11 @@
-# Pin for the Agent Boards bridge bundle that tooling/build-agent-boards.sh embeds as agent-sync.js.
-# excalidraw-engine scripts/release.sh builds agent-boards-bridge.js from src/excalidrawz/entry.ts.
-# The build checks an explicit artifact (AGENT_BOARDS_BRIDGE) against the checksum only; release,
-# revision and bun record how the artifact was produced.
-release=v0.2.11
-revision=021703f8e636e36df9e3d9fb63074c3f073e1391
+# Pin for the excalidraw-engine release assets that tooling/build-agent-boards.sh embeds.
+# agent-boards-bridge.js is staged as agent-sync.js, agent-comments.js under its own name.
+# The build downloads the release (or reads AGENT_BOARDS_ASSETS) and checks both assets against the checksums only;
+# repo, release, revision and bun record how the artifacts were produced.
+# PROVISIONAL: revision and checksums are placeholders until the v0.3.0 artifacts are built.
+repo=abhirup-dev/excalidraw-engine
+release=v0.3.0
+revision=0000000000000000000000000000000000000000
 bun=1.5.0
-agent-boards-bridge.js=sha256:3425cf29cf5059ec1bcdd0a48e2a13d8f498a93a7496953f855e77251634abbf
+agent-boards-bridge.js=sha256:0000000000000000000000000000000000000000000000000000000000000000
+agent-comments.js=sha256:0000000000000000000000000000000000000000000000000000000000000000
