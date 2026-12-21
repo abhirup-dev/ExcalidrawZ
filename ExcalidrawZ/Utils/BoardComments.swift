@@ -33,6 +33,8 @@ final class BoardComments: NSObject, ObservableObject, WKScriptMessageHandler {
     weak var editor: WKWebView?
     @Published var ready = false
     @Published var nativeToolbar = false
+    struct SectionLink: Identifiable { let id, title: String }
+    @Published var sections: [SectionLink] = []
     @Published var state: Discussion?
     @Published var drafts: [String: String] = [:]
     @Published var links: [String: [String]] = [:]
@@ -45,6 +47,13 @@ final class BoardComments: NSObject, ObservableObject, WKScriptMessageHandler {
         if body["ready"] as? Bool == true {
             nativeToolbar = body["toolbar"] as? Bool == true
             ready = true
+            return
+        }
+        if let items = body["sections"] as? [[String: String]] {
+            sections = items.compactMap { item in
+                guard let id = item["id"], let title = item["title"] else { return nil }
+                return SectionLink(id: id, title: title)
+            }
             return
         }
         if let link = body["link"] as? String, let key = state?.draftKey {
@@ -74,6 +83,13 @@ final class BoardComments: NSObject, ObservableObject, WKScriptMessageHandler {
                 "return typeof window[command] === 'function' && Boolean(window[command]())",
                 arguments: ["command": command], in: nil, contentWorld: .page)
             return handled as? Bool == true
+        }
+    }
+
+    func goToSection(_ id: String) {
+        Task {
+            _ = try? await editor?.callAsyncJavaScript("window.goToBoardSection(id)",
+                arguments: ["id": id], in: nil, contentWorld: .page)
         }
     }
 

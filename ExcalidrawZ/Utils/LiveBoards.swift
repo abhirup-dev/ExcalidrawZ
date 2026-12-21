@@ -154,6 +154,16 @@ private struct BoardPage: View {
         .toolbar {
             if active {
                 ToolbarItemGroup(placement: .primaryAction) {
+                    if !comments.sections.isEmpty {
+                        Menu {
+                            Button("Whole board") { comments.goToSection("") }
+                            Divider()
+                            ForEach(comments.sections) { section in
+                                Button(section.title) { comments.goToSection(section.id) }
+                            }
+                        } label: { Label("Table of contents", systemImage: "list.bullet") }
+                        .help("Table of contents")
+                    }
                     if comments.nativeToolbar {
                         Button { comments.toggle("fitBoard") } label: {
                             Label("Fit drawing", systemImage: "viewfinder")
