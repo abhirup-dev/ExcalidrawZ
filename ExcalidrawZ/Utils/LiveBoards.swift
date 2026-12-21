@@ -75,22 +75,30 @@ struct BoardTabs: View {
     @Environment(LiveBoards.self) private var workspace
     @Environment(FileState.self) private var files
     var body: some View {
+        if !workspace.tabs.isEmpty {
+            Text("Open Boards")
+                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
+        }
         ForEach(workspace.tabs, id: \.self) { link in
             HStack(spacing: 4) {
                 Button { workspace.show(link, in: files) } label: {
                     HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "rectangle.on.rectangle").frame(width: 24)
+                        Image(systemName: "rectangle.on.rectangle").frame(width: 24).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(link.lastPathComponent).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                            Text(link.host ?? "").font(.caption).foregroundStyle(.secondary)
+                            if let host = link.host, host != LiveBoards.local.host || link.port != LiveBoards.local.port {
+                                Text(host).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Spacer(minLength: 0)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
-                Button { workspace.close(link) } label: { Image(systemName: "xmark").font(.caption) }
+                Button { workspace.close(link) } label: { Image(systemName: "xmark").font(.caption).foregroundStyle(.secondary).frame(width: 18, height: 18).contentShape(Rectangle()) }
                     .buttonStyle(.borderless).accessibilityLabel("Close " + link.lastPathComponent)
             }
-            .padding(.horizontal, 8).padding(.vertical, 7)
+            .padding(.horizontal, 8).padding(.vertical, 5)
             .background(workspace.active == link ? Color.accentColor.opacity(0.22) : Color.clear,
                         in: RoundedRectangle(cornerRadius: 7))
             .help(link.absoluteString)
@@ -131,17 +139,6 @@ private struct BoardPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(initial.lastPathComponent).font(.headline).textSelection(.enabled).lineLimit(2)
-                Spacer()
-                Button("Open in Browser") { NSWorkspace.shared.open(initial) }
-                if comments.ready {
-                    Button { comments.run("toggle") } label: {
-                        Label("Comments", systemImage: "bubble.left.and.bubble.right")
-                    }
-                }
-            }.padding(8)
-            Divider()
             if let problem {
                 Text(problem).padding()
                 Button("Retry") { self.problem = nil; retry += 1 }
@@ -154,6 +151,30 @@ private struct BoardPage: View {
                 }
             }
         }.frame(minWidth: 680, minHeight: 440)
+        .toolbar {
+            if active {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if comments.nativeToolbar {
+                        Button { comments.toggle("fitBoard") } label: {
+                            Label("Fit drawing", systemImage: "viewfinder")
+                        }.help("Fit drawing")
+                        Button { comments.toggle("toggleBoardShare") } label: {
+                            Label("Share board", systemImage: "square.and.arrow.up")
+                        }.help("Share board")
+                    }
+                    Button { comments.run("toggle") } label: {
+                        Label("Comments", systemImage: comments.state?.visible == true ? "text.bubble.fill" : "text.bubble")
+                    }.help("Comments").disabled(!comments.ready)
+                    Menu {
+                        Button("Open in Browser", systemImage: "safari") { NSWorkspace.shared.open(initial) }
+                        if comments.nativeToolbar {
+                            Button("Sync Details", systemImage: "arrow.triangle.2.circlepath") { comments.toggle("showBoardSync") }
+                        }
+                    } label: { Label("Board actions", systemImage: "ellipsis.circle") }
+                    .help("Board actions")
+                }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .toggleInspector)) { _ in
             guard active, comments.editor?.window?.isKeyWindow == true else { return }
             comments.toggle("toggleBoardLibrary")
@@ -184,6 +205,8 @@ private struct LiveEditor: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.add(comments, name: "boardComments")
+        config.userContentController.addUserScript(WKUserScript(
+            source: "window.boardNativeToolbar = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: config)
         view.allowsBackForwardNavigationGestures = false
         comments.editor = view

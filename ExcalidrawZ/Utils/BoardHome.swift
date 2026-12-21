@@ -35,7 +35,6 @@ private struct HomeEntry: Identifiable {
 struct BoardHome: View {
     @Environment(LiveBoards.self) private var workspace
     @Environment(FileState.self) private var files
-    @State private var input = ""
     @State private var search = ""
     @State private var entries: [HomeEntry] = []
     @State private var scope = Scope.all
@@ -69,30 +68,24 @@ struct BoardHome: View {
 
     var body: some View {
         let rows = visible
-        let canOpen = LiveBoards.parse(input) != nil
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Home").font(.largeTitle.bold())
-                    Text(loaded ? "\(entries.count) boards   ·   \(workspace.tabs.count) open   ·   \(entries.filter { !$0.local }.count) remote" : "Loading boards…")
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Text("Boards").font(.title3.weight(.semibold))
+                if loaded {
+                    Text(rows.count == entries.count ? "\(entries.count)" : "\(rows.count) of \(entries.count)")
+                        .foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer()
                 if loading { ProgressView().controlSize(.small) }
+                sortButton
                 Button { refreshID += 1 } label: { Label("Refresh", systemImage: "arrow.clockwise") }
-                    .disabled(loading)
+                    .labelStyle(.iconOnly).help("Refresh boards").disabled(loading)
             }
-            HStack {
-                Image(systemName: "link").foregroundStyle(.secondary)
-                TextField("Paste a board link", text: $input).textFieldStyle(.plain).onSubmit(join)
-                Button("Open", action: join).buttonStyle(.borderedProminent).disabled(!canOpen)
-                    .opacity(canOpen ? 1 : 0.5)
-            }.padding(9).background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 10))
-            if localOffline { Label("Local engine unavailable", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             ViewThatFits(in: .horizontal) {
-                HStack { filters; Spacer(); searchBox; sortButton }
-                VStack { filters; HStack { searchBox; sortButton } }
+                HStack(spacing: 16) { filters; Spacer(minLength: 0); searchBox.frame(minWidth: 260, maxWidth: 410) }
+                VStack(alignment: .leading, spacing: 10) { filters; searchBox }
             }
+            if localOffline { Label("Local engine unavailable", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if rows.isEmpty && !loading {
@@ -106,7 +99,7 @@ struct BoardHome: View {
                 }
             }
         }
-        .padding(24).frame(minWidth: 500, minHeight: 380)
+        .padding(.horizontal, 20).padding(.top, 14).frame(minWidth: 500, minHeight: 380)
         .task(id: refreshID) {
             repeat {
                 await refresh()
@@ -127,8 +120,21 @@ struct BoardHome: View {
     }
 
     private var searchBox: some View {
-        TextField("Search name or address", text: $search)
-            .textFieldStyle(.roundedBorder).frame(minWidth: 170, maxWidth: 285)
+        HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search boards or paste a board link", text: $search)
+                    .textFieldStyle(.plain).onSubmit(join)
+                if !search.isEmpty {
+                    Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear search")
+                }
+            }.padding(.horizontal, 8).frame(height: 26)
+                .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            if LiveBoards.parse(search) != nil {
+                Button("Open", action: join).buttonStyle(.borderedProminent)
+            }
+        }
     }
 
     private var sortButton: some View {
@@ -161,20 +167,18 @@ struct BoardHome: View {
         HStack(spacing: 12) {
             Button { workspace.show(item.id, in: files) } label: {
                 HStack(spacing: 12) {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.local ? "desktopcomputer" : "network")
-                            .font(.title3).accessibilityHidden(true)
-                        Text(item.local ? "Local" : "Remote").font(.caption2)
-                    }.foregroundStyle(.secondary).frame(width: 48)
-                    VStack(alignment: .leading, spacing: 5) {
+                    Image(systemName: item.local ? "rectangle.on.rectangle" : "network")
+                        .foregroundStyle(.secondary).frame(width: 20).accessibilityLabel(item.source)
+                    VStack(alignment: .leading, spacing: 3) {
                         HStack {
                             Text(item.name).font(.headline).lineLimit(2)
                             if workspace.tabs.contains(item.id) {
-                                Text("Open").font(.caption.bold()).foregroundStyle(Color.accentColor)
+                                Text("Open").font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
                             }
                         }
-                        Text(item.id.absoluteString).font(.caption.monospaced()).foregroundStyle(.secondary)
-                            .lineLimit(1).truncationMode(.middle)
+                        if !item.local {
+                            Text(item.source).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        }
                         if let info = item.info {
                             ViewThatFits(in: .horizontal) {
                                 activity(info, compact: false).fixedSize()
@@ -212,11 +216,11 @@ struct BoardHome: View {
             } label: {
                 Image(systemName: copied == item.id ? "checkmark.circle" : "ellipsis.circle")
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Actions for " + item.name)
-        }.padding(.vertical, 12)
+        }.padding(.vertical, 9)
     }
 
     private func join() {
-        if let url = LiveBoards.parse(input) { workspace.show(url, in: files) }
+        if let url = LiveBoards.parse(search) { search = ""; workspace.show(url, in: files) }
     }
 
     private func refresh() async {

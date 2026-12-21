@@ -53,7 +53,12 @@ struct ContentView: View {
     
     var body: some View {
         content()
+#if os(macOS)
+            .navigationTitle(LiveBoards.enabled && fileState.currentActiveFile == nil && fileState.currentActiveGroup == nil
+                ? (workspace.active?.lastPathComponent ?? "Home") : "")
+#else
             .navigationTitle("")
+#endif
             .modifier(PrintModifier())
             .modifier(WhatsNewSheetViewModifier())
             .modifier(NewRoomModifier())
