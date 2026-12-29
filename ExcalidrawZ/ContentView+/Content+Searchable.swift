@@ -40,6 +40,8 @@ struct SearchableModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
+                Button("Find a board or file") { isSearchSheetPresented = true }
+                    .keyboardShortcut("k").opacity(0).allowsHitTesting(false)
                 Button {
                     isSearchSheetPresented.toggle()
                 } label: { }
@@ -149,7 +151,6 @@ struct SerachContent: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     
-    @Environment(Store.self) private var store
     @Environment(FileState.self) private var fileState
     
     enum Source {
@@ -175,12 +176,23 @@ struct SerachContent: View {
     
     @State private var searchFiles: [File] = []
     @State private var searchFilesPath: [String] = []
-    @State private var searchCollaborationFiles: [CollaborationFile] = []
     @State private var searchLocalFiles: [URL] = []
     
     @State private var isSearching = false
     
     @State private var selectionIndex: Int?
+#if os(macOS)
+    @Environment(LiveBoards.self) private var workspace
+    @State private var directory: [HomeEntry] = []
+    @State private var monitor: Any?
+    private var boards: [HomeEntry] {
+        directory.filter { searchText.isEmpty || $0.id.absoluteString.localizedCaseInsensitiveContains(searchText) }
+            .sorted { $0.activity > $1.activity }
+    }
+    private var boardCount: Int { boards.count }
+#else
+    private let boardCount = 0
+#endif
     
     @FocusState private var isFocused: Bool
 #if os(iOS)
@@ -194,14 +206,13 @@ struct SerachContent: View {
             TextField(
                 "",
                 text: $searchText,
-                prompt: Text(.localizable(.searchFieldPropmtText))
+                prompt: Text("Search boards and files")
             )
             .textFieldStyle(SearchTextFieldStyle())
             .focused($isFocused)
             .submitLabel(.go)
             .onSubmit {
-                guard let selectionIndex else { return }
-                onSelect(selectionIndex)
+                onSelect(selectionIndex ?? 0)
             }
             .overlay(alignment: .trailing) {
                 if withDismissButton {
@@ -231,8 +242,19 @@ struct SerachContent: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
-                        collaborationFilesSection()
-                        
+#if os(macOS)
+                        if !boards.isEmpty {
+                            searchResultSection("Boards") {
+                                ForEach(Array(boards.enumerated()), id: \.element.id) { i, board in
+                                    SearchItemRow(image: NSWorkspace.shared.icon(for: .excalidrawFile),
+                                                  title: board.name, subtitle: board.source,
+                                                  isSelected: selectionIndex == i)
+                                        .id(board.id)
+                                        .onTapGesture { workspace.show(board.id, in: fileState); dismiss() }
+                                }
+                            }
+                        }
+#endif
                         filesSection()
                         
                         localFilesSection()
@@ -242,12 +264,14 @@ struct SerachContent: View {
                 .watch(value: selectionIndex) { newValue in
                     if let newValue {
                         withAnimation {
-                            if newValue < searchCollaborationFiles.count {
-                                proxy.scrollTo(searchCollaborationFiles[newValue])
-                            } else if newValue < searchCollaborationFiles.count + searchFiles.count {
-                                proxy.scrollTo(searchFiles[newValue - searchCollaborationFiles.count])
-                            } else if newValue < searchCollaborationFiles.count + searchFiles.count + searchLocalFiles.count {
-                                proxy.scrollTo(searchLocalFiles[newValue - searchCollaborationFiles.count - searchFiles.count])
+                            #if os(macOS)
+                            if newValue < boardCount { proxy.scrollTo(boards[newValue].id); return }
+#endif
+                            let newValue = newValue - boardCount
+                            if newValue < searchFiles.count {
+                                proxy.scrollTo(searchFiles[newValue])
+                            } else if newValue < searchFiles.count + searchLocalFiles.count {
+                                proxy.scrollTo(searchLocalFiles[newValue - searchFiles.count])
                             }
                         }
                     }
@@ -259,9 +283,15 @@ struct SerachContent: View {
             fetchFiles()
         }
 #if canImport(AppKit)
+        .task {
+            if LiveBoards.enabled { await HomeEntry.load(workspace.remote) { items, _ in directory = items } }
+        }
+        .onChange(of: searchText) { _, _ in selectionIndex = nil }
+        .onDisappear { if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil } }
         .onAppear {
-            NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { nsevent in
-                let maxIndex = searchFiles.count + searchCollaborationFiles.count + searchLocalFiles.count - 1
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { nsevent in
+                let maxIndex = boardCount + searchFiles.count + searchLocalFiles.count - 1
+                guard isFocused, maxIndex >= 0 else { return nsevent }
                 if nsevent.keyCode == 125 { // arrow down
                     selectionIndex = min(maxIndex, (selectionIndex ?? -1) + 1)
                 } else if nsevent.keyCode == 126 { // arrow up
@@ -283,43 +313,6 @@ struct SerachContent: View {
     }
     
     @ViewBuilder
-    private func collaborationFilesSection() -> some View {
-        if !searchCollaborationFiles.isEmpty {
-            searchResultSection(.localizable(.searchResultsSectionCollaborationFilesTitle)) {
-                ForEach(Array(searchCollaborationFiles.enumerated()), id: \.element) { i, room in
-                    SwiftUI.Group {
-#if canImport(AppKit)
-                        SearchItemRow(
-                            image: NSWorkspace.shared.icon(for: .excalidrawFile),
-                            title: room.name ?? String(localizable: .generalUntitled),
-                            subtitle: room.updatedAt?.formatted() ?? "",
-                            isSelected: selectionIndex == i
-                        )
-#elseif canImport(UIKit)
-                        SearchItemRow(
-                            image: UIImage.icon(for: .excalidrawFile),
-                            title: room.name ?? String(localizable: .generalUntitled),
-                            subtitle: room.updatedAt?.formatted() ?? "",
-                            isSelected: selectionIndex == i
-                        )
-#endif
-                    }
-                    .onTapGesture(count: tapSelectCount) {
-                        dismiss()
-                        if let limit = store.collaborationRoomLimits,
-                           fileState.collaboratingFiles.count >= limit,
-                           !fileState.collaboratingFiles.contains(room) {
-                            store.togglePaywall(reason: .roomLimit)
-                        } else {
-                            fileState.setActiveFile(.collaborationFile(room))
-                        }
-                    }
-                }
-            }
-        }
-    }
-    
-    @ViewBuilder
     private func filesSection() -> some View {
         if !searchFiles.isEmpty {
             searchResultSection(.localizable(.searchResultsSectionFilesTitle)) {
@@ -330,14 +323,14 @@ struct SerachContent: View {
                             image: NSWorkspace.shared.icon(for: .excalidrawFile),
                             title: file.name ?? String(localizable: .generalUntitled),
                             subtitle: searchFilesPath[i],
-                            isSelected: selectionIndex == i + searchCollaborationFiles.count
+                            isSelected: selectionIndex == boardCount + i
                         )
 #elseif canImport(UIKit)
                         SearchItemRow(
                             image: UIImage.icon(for: .excalidrawFile),
                             title: file.name ?? String(localizable: .generalUntitled),
                             subtitle: searchFilesPath[i],
-                            isSelected: selectionIndex == i + searchCollaborationFiles.count
+                            isSelected: selectionIndex == boardCount + i
                         )
 #endif
                     }
@@ -361,14 +354,14 @@ struct SerachContent: View {
                             image: NSWorkspace.shared.icon(forFile: file.filePath),
                             title: file.deletingPathExtension().lastPathComponent,
                             subtitle: file.filePath,
-                            isSelected: selectionIndex == i + searchCollaborationFiles.count + searchFiles.count
+                            isSelected: selectionIndex == boardCount + i + searchFiles.count
                         )
 #elseif canImport(UIKit)
                         SearchItemRow(
                             image: UIImage.icon(forFileURL: file),
                             title: file.deletingPathExtension().lastPathComponent,
                             subtitle: file.filePath,
-                            isSelected: selectionIndex == i + searchCollaborationFiles.count + searchFiles.count
+                            isSelected: selectionIndex == boardCount + i + searchFiles.count
                         )
 #endif
                     }
@@ -443,15 +436,8 @@ struct SerachContent: View {
                     }
                     let searchFiles = try viewContext.fetch(fileFetchRequest)
                     
-                    let collaborationFilesFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
-                    if !searchText.isEmpty {
-                        collaborationFilesFetchRequest.predicate = NSPredicate(format: "name contains %@", searchText)
-                    }
-                    let searchCollaborationFiles = try viewContext.fetch(collaborationFilesFetchRequest)
-                    
                     self.searchFiles = searchFiles
                     self.searchLocalFiles = searchLocalFiles
-                    self.searchCollaborationFiles = searchCollaborationFiles
                     
                     self.searchFilesPath = searchFiles.map {
                         getFileGroupPath(file: $0)
@@ -464,18 +450,23 @@ struct SerachContent: View {
         }
     }
     
-    private func onSelect(_ index: Int) {
-        if index < searchCollaborationFiles.count {
-            let file = searchCollaborationFiles[index]
-            fileState.setActiveFile(.collaborationFile(file))
+    private func onSelect(_ position: Int) {
+#if os(macOS)
+        if boards.indices.contains(position) {
+            workspace.show(boards[position].id, in: fileState)
             dismiss()
-        } else if index < searchCollaborationFiles.count + searchFiles.count {
-            let file = searchFiles[index - searchCollaborationFiles.count]
+            return
+        }
+#endif
+        let index = position - boardCount
+        guard index >= 0 else { return }
+        if index < searchFiles.count {
+            let file = searchFiles[index]
             fileState.setActiveFile(.file(file))
             dismiss()
-        } else if index < searchCollaborationFiles.count + searchFiles.count + searchLocalFiles.count {
+        } else if index < searchFiles.count + searchLocalFiles.count {
             Task {
-                let file = searchLocalFiles[index - searchCollaborationFiles.count - searchFiles.count]
+                let file = searchLocalFiles[index - searchFiles.count]
                 fileState.setActiveFile(.localFile(file))
                 dismiss()
             }

@@ -12,9 +12,6 @@ import WebKit
 import UniformTypeIdentifiers
 import Logging
 import Combine
-#if os(iOS)
-import MSAL
-#endif
 
 import ChocofordUI
 
@@ -153,26 +150,13 @@ struct OpenFromURLModifier: ViewModifier {
     }
 
     private func onOpenURL(_ url: URL) {
-#if os(iOS)
-        if url.scheme?.hasPrefix("msauth.") == true {
-            let handled = MSALPublicClientApplication.handleMSALResponse(
-                url,
-                sourceApplication: nil
-            )
-            logger.debug("Handled Microsoft authentication callback: \(handled)")
-            return
-        }
-#endif
-
         if url.isFileURL {
             onOpenLocalFile(url)
         } else if url.scheme == "excalidrawz" {
             guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
                 return
             }
-            if components.host == "collab" {
-                onOpenCollabURL(url, components: components)
-            } else if components.host == "entity" {
+            if components.host == "entity" {
                 onOpenDatabaseEntity(components: components)
             } else {
                 self.externalURLToBeOpen = ExternalURLRequest(url: url)
@@ -328,48 +312,6 @@ struct OpenFromURLModifier: ViewModifier {
         }
     }
     
-    private func onOpenCollabURL(_ url: URL, components: URLComponents) {
-        let encodedRoomID = String(components.path.dropFirst())
-        if let roomID = CollabRoomIDCoder.shared.decode(encodedString: encodedRoomID),
-           let nameItem = components.queryItems?.first(where: {$0.name == "name"}) {
-            let context = PersistenceController.shared.container.newBackgroundContext()
-            Task.detached {
-                do {
-                    // fetch the room
-                    try await context.perform {
-                        let roomFetchRequest = NSFetchRequest<CollaborationFile>(entityName: "CollaborationFile")
-                        roomFetchRequest.predicate = NSPredicate(format: "roomID = %@", roomID)
-                        let room: CollaborationFile
-                        if let firstRoom = try context.fetch(roomFetchRequest).first {
-                            room = firstRoom
-                        } else {
-                            let newRoom = CollaborationFile(
-                                name: nameItem.value ?? String(localizable: .generalUntitled),
-                                content: nil,
-                                isOwner: false,
-                                context: context
-                            )
-                            newRoom.roomID = roomID
-                            context.insert(newRoom)
-                            try context.save()
-                            room = newRoom
-                        }
-                        let roomID = room.objectID
-                        Task {
-                            await MainActor.run {
-                                if case let room as CollaborationFile = viewContext.object(with: roomID) {
-                                    fileState.setActiveFile(.collaborationFile(room))
-                                }
-                            }
-                        }
-                    }
-                } catch {
-                    await alertToast(error)
-                }
-            }
-        }
-    }
-    
     private func onOpenDatabaseEntity(components: URLComponents) {
         // excalidrawz://entity?objectURI=<...>
         let coordinator = PersistenceController.shared.container.persistentStoreCoordinator
@@ -389,8 +331,6 @@ struct OpenFromURLModifier: ViewModifier {
             }
             if let file = object as? File {
                 fileState.setActiveFile(.file(file))
-            } else if let file = object as? CollaborationFile {
-                fileState.setActiveFile(.collaborationFile(file))
             } else if let group = object as? Group {
                 fileState.expandToGroup(group.objectID)
                 fileState.currentActiveGroup = .group(group)

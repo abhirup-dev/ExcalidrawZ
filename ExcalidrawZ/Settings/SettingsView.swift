@@ -8,9 +8,6 @@
 import SwiftUI
 import ChocofordUI
 import SFSafeSymbols
-#if os(macOS) && !APP_STORE
-import Sparkle
-#endif
 
 struct SettingsView: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
@@ -24,11 +21,9 @@ struct SettingsView: View {
     @State private var selection: Route?
 
 #if os(iOS)
-    private let onUpgrade: @MainActor (Store.ReachPaywallReason) -> Void
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
-    init(usesRegularWidth: Bool, onUpgrade: @escaping @MainActor (Store.ReachPaywallReason) -> Void) {
-        self.onUpgrade = onUpgrade
+    init(usesRegularWidth: Bool) {
         let initialSelection = SettingsRouter.shared.pendingRoute ?? (usesRegularWidth ? .general : nil)
         _selection = State(initialValue: initialSelection)
     }
@@ -124,11 +119,6 @@ struct SettingsView: View {
                 }
                 .padding(10)
             }
-
-            SettingsPlanButton()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
         }
 #elseif os(iOS)
         List(selection: $selection) {
@@ -196,23 +186,12 @@ struct SettingsView: View {
                 BackupsSettingsView()
             case .security:
                 SecuritySettingsView()
-            case .cloudStorage:
-                CloudStorageSettingsView()
-            case .mcp:
-#if os(iOS)
-                MCPSettingsView(onUpgrade: onUpgrade)
-#else
-                MCPSettingsView()
-#endif
 #if os(macOS)
             case .fonts:
                 FontsSettingsView()
 #elseif os(iOS)
             case .pencil:
                 PencilSettingsView()
-
-            case .whatsNews:
-                WhatsNewView(showContinue: false)
 #endif
 
             case .about:
@@ -229,13 +208,10 @@ extension SettingsView {
         case medias
         case backups
         case security
-        case cloudStorage
-        case mcp
 #if os(macOS)
         case fonts
 #elseif os(iOS)
         case pencil
-        case whatsNews
 #endif
 
         case about
@@ -255,18 +231,12 @@ extension SettingsView {
                     return .localizable(.settingsBackupsName)
                 case .security:
                     return .localizable(.settingsSecurityName)
-                case .cloudStorage:
-                    return .localizable(.cloudStorageConnectedAccounts)
-                case .mcp:
-                    return "MCP"
 #if os(macOS)
                 case .fonts:
                     return .localizable(.settingsFontsName)
 #elseif os(iOS)
                 case .pencil:
                     return "Apple Pencil"
-                case .whatsNews:
-                    return .localizable(.whatsNewTitle)
 #endif
                 case .about:
                     return .localizable(.settingsAboutName)
@@ -287,18 +257,12 @@ extension SettingsView {
                     return .clockArrowCirclepath
                 case .security:
                     return .lockShield
-                case .cloudStorage:
-                    return .externaldriveConnectedToLineBelow
-                case .mcp:
-                    return .serverRack
 #if os(macOS)
                 case .fonts:
                     return .textformat
 #elseif os(iOS)
                 case .pencil:
                     return .pencilTip
-                case .whatsNews:
-                    return .sparkles
 #endif
                 case .about:
                     return .infoCircle
@@ -314,13 +278,10 @@ extension SettingsView {
                 case .medias: "medias"
                 case .backups: "backups"
                 case .security: "security"
-                case .cloudStorage: "cloudStorage"
-                case .mcp: "mcp"
 #if os(macOS)
                 case .fonts: "fonts"
 #elseif os(iOS)
                 case .pencil: "pencil"
-                case .whatsNews: "whatsNews"
 #endif
                 case .about: "about"
             }

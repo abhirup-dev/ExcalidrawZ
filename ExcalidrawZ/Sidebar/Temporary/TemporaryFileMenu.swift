@@ -213,16 +213,11 @@ struct TemporaryFileMenuItems: View {
                             currentTemporaryFileID = newFile.objectID
                         }
                         try context.save()
-                        let scopeID = newFile.id?.uuidString
-                            ?? newFile.objectID.uriRepresentation().absoluteString
-                        return (currentTemporaryFileID, scopeID)
+                        return (currentTemporaryFileID, nil as String?)
                     }
                     
                     if let id = result.id {
                         currentTemporaryFileID = id
-                    }
-                    if let scopeID = result.scopeID {
-                        MCPFileAccessGuard.rebindLegacyTemporaryFileOverride(from: file, toLibraryFileScopeID: scopeID)
                     }
                 }
                 

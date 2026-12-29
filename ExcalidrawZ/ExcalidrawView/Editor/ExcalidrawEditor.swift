@@ -228,14 +228,9 @@ struct ExcalidrawEditor: View {
                     fileID: activeFile?.id,
                     isCurrentFileLoaded: excalidrawFile?.id == activeFile?.id
                         && documentLoadCompletion?.fileID == activeFile?.id,
-                    keepsLoadingCoverPresented: isCloudStorageConflictBlockingEditor
+                    keepsLoadingCoverPresented: false
                 )
-                .opacity(isInCollaborationSpace ? 0 : 1)
-                .allowsHitTesting(!isInCollaborationSpace && !isLoadingFile)
-
-                CollaborationEditorStack()
-                    .opacity(isInCollaborationSpace ? 1 : 0)
-                    .allowsHitTesting(isInCollaborationSpace && !isLoadingFile)
+                .allowsHitTesting(!isLoadingFile)
             }
             .environment(\.excalidrawNativeViewportInsets, nativeViewportInsetsForWeb)
             .allowsHitTesting(!isLoadingFile)
@@ -267,20 +262,9 @@ struct ExcalidrawEditor: View {
 #if os(macOS)
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: 8) {
-                if activeFile != nil, !isInCollaborationSpace, !isLoadingFile {
+                if activeFile != nil, !isLoadingFile {
                     ViewerEditorControls()
                         .padding(.trailing, 16)
-                }
-
-                if case .cloudStorageFile(let reference) = fileState.currentActiveFile {
-                    CloudStorageDocumentSyncIndicator(
-                        reference: reference,
-                        presentation: .canvas,
-                        onConflictSelected: {
-                            cloudStorageConflictReference = reference
-                        }
-                    )
-                    .padding(.trailing, 8)
                 }
             }
             .padding(.bottom, 18)
@@ -315,14 +299,6 @@ struct ExcalidrawEditor: View {
             )
         )
         .allowsHitTesting(interactionEnabled)
-        .sheet(item: $cloudStorageConflictReference) { reference in
-            CloudStorageConflictResolutionSheetView(
-                reference: reference,
-                onCancel: {
-                    cancelCloudStorageConflictResolution(for: reference)
-                }
-            )
-        }
         .observeExcalidrawFileStatus(
             for: externallyObservedDocument,
             activeFileLockState: lockedContentState.activeFileLockState,

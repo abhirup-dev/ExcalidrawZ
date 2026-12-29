@@ -12,9 +12,6 @@ import ChocofordUI
 import AppKit
 import KeyboardShortcuts
 #endif
-#if os(macOS) && !APP_STORE
-import Sparkle
-#endif
 
 enum FolderStructureStyle: Int {
     case disclosureGroup
@@ -29,9 +26,6 @@ struct GeneralSettingsView: View {
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
     @Environment(\.alertToast) private var alertToast
-#if os(macOS) && !APP_STORE
-    @Environment(UpdateChecker.self) var updateChecker
-#endif
     @Environment(AppPreference.self) var appPreference
     
     @AppStorage("DisableCloudSync") var isICloudDisabled: Bool = false
@@ -152,41 +146,6 @@ struct GeneralSettingsView: View {
         }
 
 #endif
-
-        if FeatureDiscoveryTips.isAvailable {
-            Section {
-                Button {
-                    resetFeatureTips()
-                } label: {
-                    Label(.localizable(.featureTipsResetButton), systemImage: "lightbulb")
-                }
-            } header: {
-                Text(.localizable(.generalHelpTitle))
-            }
-        }
-        
-#if os(macOS) && !APP_STORE
-        Section {
-            Toggle(.localizable(.settingsUpdatesAutoCheckLabel), isOn: Bindable(updateChecker).automaticallyChecksForUpdates)
-                .disabled(!updateChecker.canCheckForUpdates)
-        } header: {
-            if #available(macOS 14.0, *) {
-                Text(.localizable(.settingsUpdateHeadline))
-            } else {
-                Text(.localizable(.settingsUpdateHeadline))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        } footer: {
-            HStack {
-                Spacer()
-                Button {
-                    updateChecker.updater?.checkForUpdates()
-                } label: {
-                    Text(.localizable(.settingsUpdatesButtonCheck))
-                }
-            }
-        }
-#endif // os(macOS) && !APP_STORE
         
         Section {
             Toggle(
@@ -416,15 +375,6 @@ struct GeneralSettingsView: View {
             content()
         }
     }
-
-    private func resetFeatureTips() {
-        FeatureDiscoveryTips.requestResetOnNextLaunch()
-        alertToast(.init(
-            displayMode: .hud,
-            type: .complete(.green),
-            title: String(localizable: .featureTipsResetToastTitle)
-        ))
-    }
 }
 
 #if os(macOS)
@@ -501,9 +451,6 @@ private extension GeneralSettingsView {
 #Preview {
     GeneralSettingsView()
         .environment(AppPreference())
-#if os(macOS) && !APP_STORE
-        .environment(UpdateChecker())
-#endif
 }
 
 

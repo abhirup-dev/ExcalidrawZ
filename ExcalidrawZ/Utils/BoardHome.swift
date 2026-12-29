@@ -1,7 +1,7 @@
 #if os(macOS)
 import SwiftUI
 
-private struct Directory: Decodable, Sendable {
+struct BoardDirectory: Decodable, Sendable {
     struct Info: Decodable, Sendable {
         let id: String
         let elements, viewers: Int
@@ -10,7 +10,16 @@ private struct Directory: Decodable, Sendable {
     }
     let boards: [Info]
 
-    static func fetch(_ origin: URL) async -> Directory? {
+    private struct Health: Decodable { let instance: String }
+
+    static func identity(_ origin: URL) async -> String? {
+        let request = URLRequest(url: origin.appending(path: "v2/health"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return try? JSONDecoder().decode(Health.self, from: data).instance
+    }
+
+    static func fetch(_ origin: URL) async -> BoardDirectory? {
         do {
             let endpoint = origin.appending(path: "v2/boards").appending(queryItems: [URLQueryItem(name: "include", value: "activity")])
             let request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
@@ -21,9 +30,9 @@ private struct Directory: Decodable, Sendable {
     }
 }
 
-private struct HomeEntry: Identifiable {
+struct HomeEntry: Identifiable {
     let id: URL
-    let info: Directory.Info?
+    let info: BoardDirectory.Info?
     let local: Bool
     let unavailable: Bool
     var name: String { id.lastPathComponent }
@@ -46,7 +55,7 @@ struct BoardHome: View {
     @State private var copied: URL?
 
     private enum Scope: String, CaseIterable {
-        case all = "All", local = "This Mac", remote = "Remote", open = "Open", discussion = "Unresolved"
+        case all = "All", active = "Active", local = "This Mac", remote = "Remote", open = "Open", discussion = "Unresolved"
     }
 
     private var visible: [HomeEntry] {
@@ -54,6 +63,7 @@ struct BoardHome: View {
             guard search.isEmpty || item.id.absoluteString.localizedCaseInsensitiveContains(search) else { return false }
             switch scope {
             case .all: return true
+            case .active: return (item.info?.viewers ?? 0) > 0
             case .local: return item.local
             case .remote: return !item.local
             case .open: return workspace.tabs.contains(item.id)
@@ -70,7 +80,7 @@ struct BoardHome: View {
         let rows = visible
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Text("Boards").font(.title3.weight(.semibold))
+                Text("All Boards").font(.title3.weight(.semibold))
                 if loaded {
                     Text(rows.count == entries.count ? "\(entries.count)" : "\(rows.count) of \(entries.count)")
                         .foregroundStyle(.secondary).monospacedDigit()
@@ -92,9 +102,12 @@ struct BoardHome: View {
                         ContentUnavailableView("No matching boards", systemImage: "rectangle.on.rectangle")
                             .frame(maxWidth: .infinity).padding(.top, 40)
                     }
-                    ForEach(rows) { item in
-                        row(item)
-                        Divider()
+                    let active = rows.filter { ($0.info?.viewers ?? 0) > 0 }
+                    if scope == .all && !active.isEmpty {
+                        cards("Active now", active)
+                        cards("Other boards", rows.filter { ($0.info?.viewers ?? 0) == 0 })
+                    } else {
+                        cards("", rows)
                     }
                 }
             }
@@ -146,77 +159,78 @@ struct BoardHome: View {
         } label: { Label("Sort", systemImage: "arrow.up.arrow.down") }.fixedSize()
     }
 
-    private func activity(_ info: Directory.Info, compact: Bool) -> some View {
-        HStack(spacing: 10) {
-            Text(info.elements == 1 ? "1 element" : "\(info.elements) elements")
-            Text(info.viewers == 1 ? "1 viewer" : "\(info.viewers) viewers")
-            if let count = info.openComments {
-                Text("\(count) unresolved").foregroundStyle(count > 0 ? Color.accentColor : Color.secondary)
-            }
-            if !compact, let rev = info.rev { Text("Rev \(rev)") }
-        }
-    }
-
     static func activityText(for date: Date, relativeTo now: Date = .now) -> String {
         now.timeIntervalSince(date) < 60
             ? "Just now"
             : date.formatted(.relative(presentation: .numeric))
     }
 
+    @ViewBuilder
+    private func cards(_ title: String, _ items: [HomeEntry]) -> some View {
+        if !items.isEmpty {
+            if !title.isEmpty { Text(title).font(.headline).padding(.vertical, 10) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 210, maximum: 340), spacing: 14)], spacing: 14) {
+                ForEach(items) { item in row(item) }
+            }.padding(.bottom, 14)
+        }
+    }
+
     private func row(_ item: HomeEntry) -> some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 6) {
             Button { workspace.show(item.id, in: files) } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: item.local ? "rectangle.on.rectangle" : "network")
-                        .foregroundStyle(.secondary).frame(width: 20).accessibilityLabel(item.source)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(item.name).font(.headline).lineLimit(2)
-                            if workspace.tabs.contains(item.id) {
-                                Text("Open").font(.caption.weight(.medium)).foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 6) {
+                    Color.white.aspectRatio(1.6, contentMode: .fit).overlay {
+                        if let info = item.info, info.elements > 0 {
+                            let url = LiveBoards.origin(item.id).appending(path: "v2/boards/" + info.id + "/preview")
+                                .appending(queryItems: [URLQueryItem(name: "rev", value: String(info.rev ?? 0))])
+                            AsyncImage(url: url) { phase in
+                                switch phase {
+                                case .success(let image): image.resizable().scaledToFit()
+                                case .failure: Text("Preview unavailable").foregroundStyle(.gray)
+                                default: ProgressView().controlSize(.small)
+                                }
                             }
-                        }
-                        if !item.local {
-                            Text(item.source).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        if let info = item.info {
-                            ViewThatFits(in: .horizontal) {
-                                activity(info, compact: false).fixedSize()
-                                activity(info, compact: true)
-                            }.font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    VStack(alignment: .trailing, spacing: 4) {
-                        if item.activity > 0 {
-                            Text(Self.activityText(for: item.date)).font(.callout.weight(.medium))
-                                .help(item.date.formatted(date: .complete, time: .standard))
-                            Text(item.info?.lastEditedAt != nil ? "Last edited" : (item.info?.rev == 0 ? "Created" : "Updated"))
-                                .font(.caption).foregroundStyle(.secondary)
                         } else {
-                            Text(item.unavailable ? "Unavailable" : item.source).foregroundStyle(.secondary)
+                            Text(item.unavailable ? "Unavailable" : "Empty board").foregroundStyle(.gray)
                         }
-                    }
+                    }.clipShape(RoundedRectangle(cornerRadius: 7))
+                    Text(item.name).font(.headline).lineLimit(1).truncationMode(.middle)
+                    HStack {
+                        Text(item.source).lineLimit(1)
+                        Spacer()
+                        if item.activity > 0 {
+                            Text(Self.activityText(for: item.date)).help(item.date.formatted())
+                        }
+                    }.font(.caption).foregroundStyle(.secondary)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain).help(item.id.absoluteString)
-            Menu {
-                Button("Copy board URL") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(item.id.absoluteString, forType: .string)
-                    copied = item.id
+            HStack {
+                if let info = item.info {
+                    Label(String(info.viewers), systemImage: "person.2")
+                        .foregroundStyle(info.viewers > 0 ? Color.green : Color.secondary).help("Viewers")
+                    Label(String(info.openComments ?? 0), systemImage: "bubble.left").help("Unresolved comments")
                 }
-                Button("Open in Browser") { NSWorkspace.shared.open(item.id) }
-                if !item.local {
-                    Button("Forget Server " + item.source) {
-                        workspace.forgetServer(item.id)
-                        entries.removeAll { LiveBoards.origin($0.id) == LiveBoards.origin(item.id) }
-                        refreshID += 1
-                    }.disabled(workspace.tabs.contains { LiveBoards.origin($0) == LiveBoards.origin(item.id) })
-                }
-            } label: {
-                Image(systemName: copied == item.id ? "checkmark.circle" : "ellipsis.circle")
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Actions for " + item.name)
-        }.padding(.vertical, 9)
+                if workspace.tabs.contains(item.id) { Text("Open").foregroundStyle(Color.accentColor) }
+                Spacer()
+                Menu {
+                    Button("Copy board URL") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(item.id.absoluteString, forType: .string)
+                        copied = item.id
+                    }
+                    Button("Open in Browser") { NSWorkspace.shared.open(item.id) }
+                    if !item.local {
+                        Button("Forget Server " + item.source) {
+                            workspace.forgetServer(item.id)
+                            entries.removeAll { LiveBoards.origin($0.id) == LiveBoards.origin(item.id) }
+                            refreshID += 1
+                        }.disabled(workspace.tabs.contains { LiveBoards.origin($0) == LiveBoards.origin(item.id) })
+                    }
+                } label: {
+                    Image(systemName: copied == item.id ? "checkmark.circle" : "ellipsis.circle")
+                }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Actions for " + item.name)
+            }.font(.caption).foregroundStyle(.secondary)
+        }.padding(10).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 11))
     }
 
     private func join() {
@@ -225,18 +239,41 @@ struct BoardHome: View {
 
     private func refresh() async {
         loading = true
+        await HomeEntry.load(workspace.remote) { items, offline in
+            entries = items
+            localOffline = offline
+        }
+        if !Task.isCancelled { loading = false; loaded = true }
+    }
+}
+extension HomeEntry {
+    @MainActor static func load(_ remote: [URL], update: ([HomeEntry], Bool) -> Void) async {
         let local = LiveBoards.local
         // One request per known server, including boards created by other clients.
-        let groups = Dictionary(grouping: workspace.remote) { LiveBoards.origin($0) }
-        await withTaskGroup(of: (URL, Directory?).self) { group in
+        let groups = Dictionary(grouping: remote) { LiveBoards.origin($0) }
+        await withTaskGroup(of: (URL, BoardDirectory?, String?).self) { group in
             for origin in [local] + Array(groups.keys) {
-                group.addTask { (origin, await Directory.fetch(origin)) }
+                group.addTask {
+                    async let identity = BoardDirectory.identity(origin)
+                    return await (origin, BoardDirectory.fetch(origin), identity)
+                }
             }
+            var localOffline = false
             var fresh: [HomeEntry] = []
-            for await (origin, directory) in group {
+            var results: [(URL, BoardDirectory?, String?)] = []
+            for await result in group {
+                results.append(result)
+                if result.0 == local, let directory = result.1 {
+                    update(directory.boards.map { HomeEntry(id: local.appending(path: "b/" + $0.id), info: $0, local: true, unavailable: false) }, false)
+                }
+            }
+            // Prefer loopback when a remembered tailnet address reaches the same engine.
+            var seen = Set<String>()
+            for (origin, directory, identity) in results.sorted(by: { $0.0 == local && $1.0 != local }) {
                 guard !Task.isCancelled else { return }
                 if origin == local { localOffline = directory == nil }
                 if let directory {
+                    if let identity, !identity.isEmpty, !seen.insert(identity).inserted { continue }
                     for info in directory.boards {
                         let link = origin.appending(path: "b/" + info.id)
                         fresh.append(HomeEntry(id: link, info: info, local: origin == local, unavailable: false))
@@ -246,11 +283,10 @@ struct BoardHome: View {
                         fresh.append(HomeEntry(id: link, info: nil, local: false, unavailable: true))
                     }
                 }
-                if !loaded && origin == local { entries = fresh }
+
             }
-            if !Task.isCancelled { entries = fresh }
+            if !Task.isCancelled { update(fresh, localOffline) }
         }
-        if !Task.isCancelled { loading = false; loaded = true }
     }
 }
 #endif

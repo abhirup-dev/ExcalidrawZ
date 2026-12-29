@@ -21,12 +21,8 @@ struct NewFileButton: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.alertToast) private var alertToast
     @Environment(\.alert) private var alert
-    @Environment(Store.self) private var store
     @Environment(FileState.self) private var fileState
-    @Environment(CollaborationState.self) private var collaborationState
     @Environment(LocalFolderState.self) private var localFolderState
-    @Bindable private var cloudStorageDocumentStore = CloudStorageDocumentStore.shared
-    
     
     var usesFileHomeOpenTransition: Bool
     
@@ -43,15 +39,8 @@ struct NewFileButton: View {
     @State private var window: UIWindow?
 #endif
     
-    @FetchRequest(sortDescriptors: [])
-    private var collaborationFiles: FetchedResults<CollaborationFile>
-    
     var body: some View {
-        if fileState.isInCollaborationSpace {
-            collaborationNewButton()
-        } else {
-            localNewButton()
-        }
+        localNewButton()
     }
 
     @ViewBuilder
@@ -93,8 +82,7 @@ struct NewFileButton: View {
                 return true
             }
             return false
-        }() || cannotCreateInActiveCloudStorageFolder
-            || fileState.currentActiveGroup == .temporary
+        }() || fileState.currentActiveGroup == .temporary
             || isCreatingFile)
         .onReceive(NotificationCenter.default.publisher(for: .shouldHandleNewDraw)) { _ in
             guard window?.isKeyWindow == true else { return }
@@ -108,46 +96,7 @@ struct NewFileButton: View {
         }
     }
     
-    @ViewBuilder
-    private func collaborationNewButton() -> some View {
-        Menu {
-            Button {
-                if let limit = store.collaborationRoomLimits, collaborationFiles.count >= limit {
-                    store.togglePaywall(reason: .roomLimit)
-                } else {
-                    collaborationState.isCreateRoomConfirmationDialogPresented.toggle()
-                }
-            } label: {
-                Label(.localizable(.collaborationButtonCreateNewRoom), systemSymbol: .plus)
-            }
-            Button {
-                if let limit = store.collaborationRoomLimits, collaborationFiles.count >= limit {
-                    store.togglePaywall(reason: .roomLimit)
-                } else {
-                    collaborationState.isJoinRoomSheetPresented.toggle()
-                }
-            } label: {
-                Label(.localizable(.collaborationButtonJoinRoom), systemSymbol: .ipadAndArrowForward)
-            }
-        } label: {
-            if #available(macOS 13.0, *) {
-                Label(.localizable(.toolbarButtonCollaborationNewRoom), systemSymbol: .doorLeftHandOpen)
-            } else {
-                Label(.localizable(.toolbarButtonCollaborationNewRoom), systemSymbol: .plus)
-            }
-        }
-        .help(.localizable(.toolbarButtonCollaborationNewRoom))
-        .disabled(collaborationState.userCollaborationInfo.username.isEmpty)
-    }
-    
     @State private var isCreatingFile = false
-
-    private var cannotCreateInActiveCloudStorageFolder: Bool {
-        guard case .cloudStorageFolder(let folder) = fileState.currentActiveGroup else {
-            return false
-        }
-        return !cloudStorageDocumentStore.capabilities(for: folder).contains(.createChildren)
-    }
     
     private func createNewFile() {
         guard !isCreatingFile else { return }
@@ -183,14 +132,6 @@ struct NewFileButton: View {
                                 alertToast(error)
                             }
                         }
-                    }
-                } else if case .cloudStorageFolder(let folder) = fileState.currentActiveGroup {
-                    let reference = try await CloudStorageDocumentStore.shared.createDocument(
-                        in: folder
-                    )
-                    await MainActor.run {
-                        fileState.setActiveFile(.cloudStorageFile(reference))
-                        isCreatingFile = false
                     }
                 } else if let defaultGroup = try PersistenceController.shared.getDefaultGroup(context: viewContext) {
                     createFile(in: defaultGroup.objectID, delay: 0)
@@ -294,11 +235,6 @@ struct NewFileButton: View {
                             alertToast(error)
                         }
                     }
-                } else if case .cloudStorageFolder(let folder) = fileState.currentActiveGroup {
-                    let reference = try await CloudStorageDocumentStore.shared.createDocument(
-                        in: folder
-                    )
-                    fileState.setActiveFile(.cloudStorageFile(reference))
                 } else {
                     let defaultGroup = try await viewContext.perform {
                         try PersistenceController.shared.getDefaultGroup(

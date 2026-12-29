@@ -64,6 +64,7 @@ final class LiveBoards {
         else { return nil }
         c.scheme = c.scheme?.lowercased()
         c.host = c.host?.lowercased()
+        if c.scheme == "agentboards-https" { c.scheme = "https" }
         if c.scheme == "agentboards" { c.scheme = "http" }
         guard c.scheme == "http" || c.scheme == "https" else { return nil }
         if c.path.hasSuffix("/") { c.path.removeLast() }

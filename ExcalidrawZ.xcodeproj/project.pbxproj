@@ -17,7 +17,6 @@
 		3910E998301462C600E422D4 /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 3910E997301462C600E422D4 /* KeyboardShortcuts */; };
 		3913C0262FED942F00689184 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 3913C0252FED942F00689184 /* ChocofordEssentials */; };
 		3913C0282FED942F00689184 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3913C0272FED942F00689184 /* ChocofordUI */; };
-		3914876D2960AFD10042927A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = 3914876C2960AFD10042927A /* Sparkle */; };
 		391721082FC4006800568AE9 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 391721072FC4006800568AE9 /* ChocofordEssentials */; };
 		3917210A2FC4006800568AE9 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 391721092FC4006800568AE9 /* ChocofordUI */; };
 		394A7FAF2C515CB700D4918B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 394A7FAE2C515CB700D4918B /* RootView.swift */; };
@@ -64,8 +63,6 @@
 		398F14532CF738DB0061CCF9 /* SwiftyAlert in Frameworks */ = {isa = PBXBuildFile; productRef = 398F14522CF738DB0061CCF9 /* SwiftyAlert */; };
 		398F14552CF738ED0061CCF9 /* SwiftyAlert in Frameworks */ = {isa = PBXBuildFile; productRef = 398F14542CF738ED0061CCF9 /* SwiftyAlert */; };
 		398F14592CF738F70061CCF9 /* SwiftyAlert in Frameworks */ = {isa = PBXBuildFile; productRef = 398F14582CF738F70061CCF9 /* SwiftyAlert */; };
-		3990F82D2CA9C55100C94983 /* Store.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 3990F82B2CA9C55100C94983 /* Store.storekit */; };
-		3990F82E2CA9C55100C94983 /* Store.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 3990F82B2CA9C55100C94983 /* Store.storekit */; };
 		3990F8362CACF4C500C94983 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3990F8352CACF4C500C94983 /* StoreKit.framework */; };
 		3998125D2E73EBF400B7AAC9 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 3963A03B2C6C7EAA00472AE7 /* ChocofordEssentials */; };
 		3998125E2E73EBF400B7AAC9 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3963A03D2C6C7EAA00472AE7 /* ChocofordUI */; };
@@ -77,8 +74,6 @@
 		399812642E73EBF400B7AAC9 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39E556F32CC8060E0009F051 /* ChocofordUI */; };
 		399815462E73EF4C00B7AAC9 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 399815452E73EF4C00B7AAC9 /* AppIcon.icon */; };
 		399815472E73EF4C00B7AAC9 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 399815452E73EF4C00B7AAC9 /* AppIcon.icon */; };
-		3999925C2E654D3D000FF1EC /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 3999925B2E654D3D000FF1EC /* MarkdownUI */; };
-		399992682E654D5F000FF1EC /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 399992672E654D5F000FF1EC /* MarkdownUI */; };
 		39A28C9A2D92AB1D00B079B1 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 39ED18532D3FDE1C00E437A0 /* Localizable.xcstrings */; };
 		39A7BB822A101B21003887F9 /* FakeToggleColorMode.js in Resources */ = {isa = PBXBuildFile; fileRef = 39A7BB812A101B21003887F9 /* FakeToggleColorMode.js */; };
 		39AD1EE9295AE08800DA9657 /* FakeSaveCommand.js in Resources */ = {isa = PBXBuildFile; fileRef = 39AD1EE8295AE08800DA9657 /* FakeSaveCommand.js */; };
@@ -101,8 +96,6 @@
 		39ED18552D3FDE1C00E437A0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 39ED18532D3FDE1C00E437A0 /* Localizable.xcstrings */; };
 		39F71C4D2FA88BD30040C8D7 /* ChocofordEssentials in Frameworks */ = {isa = PBXBuildFile; productRef = 39F71C4C2FA88BD30040C8D7 /* ChocofordEssentials */; };
 		39F71C4F2FA88BD30040C8D7 /* ChocofordUI in Frameworks */ = {isa = PBXBuildFile; productRef = 39F71C4E2FA88BD30040C8D7 /* ChocofordUI */; };
-		39FD00013012100000C10001 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 39FD00013012100000C10004 /* MSAL */; };
-		39FD00013012100000C10002 /* MSAL in Frameworks */ = {isa = PBXBuildFile; productRef = 39FD00013012100000C10005 /* MSAL */; };
 		7E21756455434E8EAB04D9D3 /* ExcalidrawDocument.icns in Resources */ = {isa = PBXBuildFile; fileRef = A537CFEF92184BFBBDB31B77 /* ExcalidrawDocument.icns */; };
 		9009E9B6D7F84E138B7BDA37 /* MathRendering in Resources */ = {isa = PBXBuildFile; fileRef = 54A01A9B81924C01A4E4216B /* MathRendering */; };
 		DF1B60C713C340BEAC2947FA /* ExcalidrawDocument-320.png in Resources */ = {isa = PBXBuildFile; fileRef = CCB2D0B79C584A4C90DEAB52 /* ExcalidrawDocument-320.png */; };
@@ -190,7 +183,6 @@
 		397E468E295AAE5D003B824B /* template.excalidraw */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = template.excalidraw; sourceTree = "<group>"; };
 		397F98DD295EE18E009BED55 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		3987A5072CB54B200054D7D5 /* QuickLookPreviewExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuickLookPreviewExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		3990F82B2CA9C55100C94983 /* Store.storekit */ = {isa = PBXFileReference; lastKnownFileType = text; path = Store.storekit; sourceTree = "<group>"; };
 		3990F8352CACF4C500C94983 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 		399815452E73EF4C00B7AAC9 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		39A7BB812A101B21003887F9 /* FakeToggleColorMode.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = FakeToggleColorMode.js; sourceTree = "<group>"; };
@@ -212,14 +204,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		3963A0352C6BD6B900472AE7 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				CheckForUpdatesView.swift,
-				UpdateChecker.swift,
-			);
-			target = 397E4652295838CF003B824B /* ExcalidrawZ */;
-		};
 		396603652D096D2900870AC9 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -339,21 +323,6 @@
 			);
 			target = 397E4652295838CF003B824B /* ExcalidrawZ */;
 		};
-		39B2EBF52D9AFD9900B6CB47 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				components/SwitchAppStoreVersionView.swift,
-				Store_NonAppStore.swift,
-			);
-			target = 3963A0362C6C7EAA00472AE7 /* ExcalidrawZ (AppStore) */;
-		};
-		39B2EC032D9AFFDB00B6CB47 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Store_NonAppStore.swift,
-			);
-			target = 397E4652295838CF003B824B /* ExcalidrawZ */;
-		};
 		39B69A0A2D831503003369E8 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -389,7 +358,6 @@
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		394EF5032DAD358A005C18E7 /* Debug */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Debug; sourceTree = "<group>"; };
-		3963A0342C6BD6B200472AE7 /* Sparkle */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (3963A0352C6BD6B900472AE7 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Sparkle; sourceTree = "<group>"; };
 		3966034F2D096D2900870AC9 /* Utils */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (396603652D096D2900870AC9 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 396603662D096D2900870AC9 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 39A28CA22D92AB8700B079B1 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Utils; sourceTree = "<group>"; };
 		396603722D096D3400870AC9 /* Extensions */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (396603882D096D3400870AC9 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Extensions; sourceTree = "<group>"; };
 		396603912D096D3E00870AC9 /* Models */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (39B69A0A2D831503003369E8 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Models; sourceTree = "<group>"; };
@@ -405,7 +373,6 @@
 		396604782D096D9200870AC9 /* ExcalidrawZUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = ExcalidrawZUITests; sourceTree = "<group>"; };
 		3987A5092CB54B200054D7D5 /* QuickLookPreviewExtension */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (3987A51A2CB54B200054D7D5 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = QuickLookPreviewExtension; sourceTree = "<group>"; };
 		39A28CF92D92D8EA00B079B1 /* ContentView+ */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = "ContentView+"; sourceTree = "<group>"; };
-		39B69BC52D8BD74C003369E8 /* Subscription */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (39B2EBF52D9AFD9900B6CB47 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 39B2EC032D9AFFDB00B6CB47 /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Subscription; sourceTree = "<group>"; };
 		39E70D9C2F125D38003BDFDF /* SidebarTrailing */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (39CC1FC22F22789A00EAD6BB /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 39CC1FC32F22789A00EAD6BB /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = SidebarTrailing; sourceTree = "<group>"; };
 		39ED18482D3FCECB00E437A0 /* Videos */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (399993652E66DA9E000FF1EC /* PBXFileSystemSynchronizedBuildFileExceptionSet */, 399993662E66DAA0000FF1EC /* PBXFileSystemSynchronizedBuildFileExceptionSet */, ); explicitFileTypes = {}; explicitFolders = (); path = Videos; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -415,12 +382,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				39FD00013012100000C10001 /* MSAL in Frameworks */,
 				39704EDF2E7990BC00B98F7A /* Vortex in Frameworks */,
 				3998125E2E73EBF400B7AAC9 /* ChocofordUI in Frameworks */,
 				3973D6092E7D1A7B005FD6A5 /* AVKit.framework in Frameworks */,
 				3998125D2E73EBF400B7AAC9 /* ChocofordEssentials in Frameworks */,
-				3999925C2E654D3D000FF1EC /* MarkdownUI in Frameworks */,
 				39E4A9C02D410437002BF98C /* ChocofordUI in Frameworks */,
 				39E4A9BF2D410437002BF98C /* ChocofordEssentials in Frameworks */,
 				398F14552CF738ED0061CCF9 /* SwiftyAlert in Frameworks */,
@@ -438,7 +403,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				39FD00013012100000C10002 /* MSAL in Frameworks */,
 				394BBCDF2FDDEB0300E25D8F /* ChocofordUI in Frameworks */,
 				399812642E73EBF400B7AAC9 /* ChocofordUI in Frameworks */,
 				39F71C4F2FA88BD30040C8D7 /* ChocofordUI in Frameworks */,
@@ -460,7 +424,6 @@
 				39F71C4D2FA88BD30040C8D7 /* ChocofordEssentials in Frameworks */,
 				3973D6052E7D1A75005FD6A5 /* AVKit.framework in Frameworks */,
 				391087832DFFCC1A0057F493 /* Logging in Frameworks */,
-				3914876D2960AFD10042927A /* Sparkle in Frameworks */,
 				39BE12EE2CB7DD8C006781D5 /* Zlib in Frameworks */,
 				394BB86D2FD5F8DB00E25D8F /* ChocofordUI in Frameworks */,
 				39EAA04B3000EFAB0044EE1C /* ChocofordEssentials in Frameworks */,
@@ -471,7 +434,6 @@
 				398F14532CF738DB0061CCF9 /* SwiftyAlert in Frameworks */,
 				3913C0262FED942F00689184 /* ChocofordEssentials in Frameworks */,
 				398B15852E437999003D1F4B /* SmoothGradient in Frameworks */,
-				399992682E654D5F000FF1EC /* MarkdownUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -567,10 +529,8 @@
 				396604202D096D7400870AC9 /* Sidebar */,
 				3966044D2D096D7700870AC9 /* ExcalidrawView */,
 				396603ED2D096D6500870AC9 /* Share */,
-				39B69BC52D8BD74C003369E8 /* Subscription */,
 				396603D92D096D5700870AC9 /* Settings */,
 				394EF5032DAD358A005C18E7 /* Debug */,
-				3963A0342C6BD6B200472AE7 /* Sparkle */,
 				396603C42D096D4900870AC9 /* Store */,
 				396603AE2D096D4500870AC9 /* Persistence */,
 				396603912D096D3E00870AC9 /* Models */,
@@ -579,7 +539,6 @@
 				397E468529599DA0003B824B /* Resources */,
 				399815452E73EF4C00B7AAC9 /* AppIcon.icon */,
 				397E465A295838D0003B824B /* Assets.xcassets */,
-				3990F82B2CA9C55100C94983 /* Store.storekit */,
 				39ED18532D3FDE1C00E437A0 /* Localizable.xcstrings */,
 				3908EB9729674DF60054A3ED /* Model.xcdatamodeld */,
 				397E465C295838D0003B824B /* ExcalidrawZ.entitlements */,
@@ -647,13 +606,11 @@
 				3966044D2D096D7700870AC9 /* ExcalidrawView */,
 				396604702D096D8100870AC9 /* Preview Content */,
 				39A28CF92D92D8EA00B079B1 /* ContentView+ */,
-				39B69BC52D8BD74C003369E8 /* Subscription */,
 				39E70D9C2F125D38003BDFDF /* SidebarTrailing */,
 				39ED18482D3FCECB00E437A0 /* Videos */,
 			);
 			name = "ExcalidrawZ (AppStore)";
 			packageProductDependencies = (
-				39FD00013012100000C10004 /* MSAL */,
 				3963A0392C6C7EAA00472AE7 /* ChocofordEssentials */,
 				3963A03A2C6C7EAA00472AE7 /* ChocofordUI */,
 				3963A03B2C6C7EAA00472AE7 /* ChocofordEssentials */,
@@ -664,7 +621,6 @@
 				3965F2112D6F60330065A8C8 /* FSEventsWrapper */,
 				391087892DFFCC200057F493 /* Logging */,
 				398B158B2E4379A5003D1F4B /* SmoothGradient */,
-				3999925B2E654D3D000FF1EC /* MarkdownUI */,
 				39704EDE2E7990BC00B98F7A /* Vortex */,
 				3910E992301462BD00E422D4 /* KeyboardShortcuts */,
 			);
@@ -701,14 +657,11 @@
 				3966044D2D096D7700870AC9 /* ExcalidrawView */,
 				396604702D096D8100870AC9 /* Preview Content */,
 				39A28CF92D92D8EA00B079B1 /* ContentView+ */,
-				39B69BC52D8BD74C003369E8 /* Subscription */,
 				39E70D9C2F125D38003BDFDF /* SidebarTrailing */,
 				39ED18482D3FCECB00E437A0 /* Videos */,
 			);
 			name = ExcalidrawZ;
 			packageProductDependencies = (
-				39FD00013012100000C10005 /* MSAL */,
-				3914876C2960AFD10042927A /* Sparkle */,
 				3930B2F72C512E7B00F14E88 /* ChocofordEssentials */,
 				3930B2F92C512E7B00F14E88 /* ChocofordUI */,
 				3966623E2C666EC600F863BC /* FlyingFox */,
@@ -723,7 +676,6 @@
 				3965F20F2D6F60170065A8C8 /* FSEventsWrapper */,
 				391087822DFFCC1A0057F493 /* Logging */,
 				398B15842E437999003D1F4B /* SmoothGradient */,
-				399992672E654D5F000FF1EC /* MarkdownUI */,
 				39704ED92E7990AD00B98F7A /* Vortex */,
 				39F71C4C2FA88BD30040C8D7 /* ChocofordEssentials */,
 				39F71C4E2FA88BD30040C8D7 /* ChocofordUI */,
@@ -852,8 +804,6 @@
 			);
 			mainGroup = 397E464A295838CF003B824B;
 			packageReferences = (
-				39FD00013012100000C10003 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */,
-				3914876B2960AFD00042927A /* XCRemoteSwiftPackageReference "Sparkle" */,
 				3966623D2C666EC600F863BC /* XCRemoteSwiftPackageReference "FlyingFox" */,
 				390716CF2C6E82CF002D7834 /* XCRemoteSwiftPackageReference "xcstrings-tool-plugin" */,
 				39BE12EC2CB7DD8C006781D5 /* XCRemoteSwiftPackageReference "Zlib" */,
@@ -861,7 +811,6 @@
 				3965F20E2D6F60170065A8C8 /* XCRemoteSwiftPackageReference "FSEventsWrapper" */,
 				391087702DFFCB900057F493 /* XCRemoteSwiftPackageReference "swift-log" */,
 				398B15832E437999003D1F4B /* XCRemoteSwiftPackageReference "SmoothGradient" */,
-				3999925A2E654D3D000FF1EC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
 				39704ED82E7990AD00B98F7A /* XCRemoteSwiftPackageReference "Vortex" */,
 				39EAA0673000FB3B0044EE1C /* XCRemoteSwiftPackageReference "ChocofordKit" */,
 				3910E991301462BD00E422D4 /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
@@ -897,7 +846,6 @@
 				3963A07C2C6C7EAA00472AE7 /* Assets.xcassets in Resources */,
 				399815462E73EF4C00B7AAC9 /* AppIcon.icon in Resources */,
 				3963A07D2C6C7EAA00472AE7 /* FakeToggleColorMode.js in Resources */,
-				3990F82E2CA9C55100C94983 /* Store.storekit in Resources */,
 				3976C4D72C8789F60037D3AF /* overwrite_console.js in Resources */,
 				3963A07E2C6C7EAA00472AE7 /* FakeSaveCommand.js in Resources */,
 				9009E9B6D7F84E138B7BDA37 /* MathRendering in Resources */,
@@ -921,7 +869,6 @@
 				397E465B295838D0003B824B /* Assets.xcassets in Resources */,
 				399815472E73EF4C00B7AAC9 /* AppIcon.icon in Resources */,
 				39A7BB822A101B21003887F9 /* FakeToggleColorMode.js in Resources */,
-				3990F82D2CA9C55100C94983 /* Store.storekit in Resources */,
 				3976C4D62C8789F60037D3AF /* overwrite_console.js in Resources */,
 				39AD1EE9295AE08800DA9657 /* FakeSaveCommand.js in Resources */,
 				397E465D295838D0003B824B /* MathRendering in Resources */,
@@ -1905,14 +1852,6 @@
 				minimumVersion = 3.0.1;
 			};
 		};
-		3914876B2960AFD00042927A /* XCRemoteSwiftPackageReference "Sparkle" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.0.0;
-			};
-		};
 		3963A03C2C6C7EAA00472AE7 /* XCRemoteSwiftPackageReference "ChocofordKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/chocoford/ChocofordKit.git";
@@ -1969,14 +1908,6 @@
 				kind = branch;
 			};
 		};
-		3999925A2E654D3D000FF1EC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 2.4.1;
-			};
-		};
 		39BE12EC2CB7DD8C006781D5 /* XCRemoteSwiftPackageReference "Zlib" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/mezhevikin/Zlib.git";
@@ -1991,14 +1922,6 @@
 			requirement = {
 				branch = main;
 				kind = branch;
-			};
-		};
-		39FD00013012100000C10003 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/AzureAD/microsoft-authentication-library-for-objc";
-			requirement = {
-				kind = exactVersion;
-				version = 2.14.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -2036,11 +1959,6 @@
 		3913C0272FED942F00689184 /* ChocofordUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChocofordUI;
-		};
-		3914876C2960AFD10042927A /* Sparkle */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3914876B2960AFD00042927A /* XCRemoteSwiftPackageReference "Sparkle" */;
-			productName = Sparkle;
 		};
 		391721072FC4006800568AE9 /* ChocofordEssentials */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -2160,16 +2078,6 @@
 			package = 398F14512CF738DB0061CCF9 /* XCRemoteSwiftPackageReference "SwiftyAlert" */;
 			productName = SwiftyAlert;
 		};
-		3999925B2E654D3D000FF1EC /* MarkdownUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3999925A2E654D3D000FF1EC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
-			productName = MarkdownUI;
-		};
-		399992672E654D5F000FF1EC /* MarkdownUI */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 3999925A2E654D3D000FF1EC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
-			productName = MarkdownUI;
-		};
 		39A3FE5F2E40A43700DF6AD0 /* XCStringsToolPlugin */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 390716CF2C6E82CF002D7834 /* XCRemoteSwiftPackageReference "xcstrings-tool-plugin" */;
@@ -2241,16 +2149,6 @@
 		39F71C4E2FA88BD30040C8D7 /* ChocofordUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChocofordUI;
-		};
-		39FD00013012100000C10004 /* MSAL */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 39FD00013012100000C10003 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */;
-			productName = MSAL;
-		};
-		39FD00013012100000C10005 /* MSAL */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 39FD00013012100000C10003 /* XCRemoteSwiftPackageReference "microsoft-authentication-library-for-objc" */;
-			productName = MSAL;
 		};
 /* End XCSwiftPackageProductDependency section */
 

@@ -234,7 +234,6 @@ class LocalFileUtils {
 
                 // Also update checkpoints
                 self.updateCheckpoints(oldURL: file, newURL: newURL)
-                MCPFileAccessGuard.rebindLegacyLocalFileOverride(from: file, to: newURL)
 
                 urlMapping[file] = newURL
             }

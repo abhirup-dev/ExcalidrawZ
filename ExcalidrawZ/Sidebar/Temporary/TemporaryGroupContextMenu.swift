@@ -95,16 +95,6 @@ struct TemporaryGroupMenuItems: View {
                         file,
                         groupObjectID: groupID
                     ) else { return }
-                    let newFileScopeID: String? = await context.perform {
-                        guard let newFile = context.object(with: newFileID) as? File else {
-                            return nil
-                        }
-                        return newFile.id?.uuidString
-                            ?? newFile.objectID.uriRepresentation().absoluteString
-                    }
-                    if let newFileScopeID {
-                        MCPFileAccessGuard.rebindLegacyTemporaryFileOverride(from: file, toLibraryFileScopeID: newFileScopeID)
-                    }
                     if file == currentFileURL {
                         currentTemporaryFileID = newFileID
                     }

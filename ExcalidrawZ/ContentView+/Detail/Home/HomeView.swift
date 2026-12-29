@@ -44,7 +44,7 @@ struct HomeView: View {
             VStack(spacing: 30) {
                  Color.clear.frame(height: 40)
                 
-                Text(.localizable(.homeTitle))
+                Text("Agent Boards")
                     .font(.largeTitle)
                 
                 HStack(spacing: 8) {
@@ -93,14 +93,7 @@ struct HomeView: View {
                 
                 ZStack {
                     VStack(spacing: 30) {
-                        
                         RecentlyFilesSection()
-
-#if DEBUG || DEV
-                        // TemplatesSection()
-#endif
-                        
-                        HomeTipsSection()
                     }
                 }
             }
@@ -166,8 +159,6 @@ struct RecentlyFilesProvider: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(LocalFolderState.self) private var localFolderState
-    @Bindable private var cloudStorageConnections = CloudStorageConnectionStore.shared
-    @Bindable private var cloudStorageDocumentStore = CloudStorageDocumentStore.shared
 
     var content: ([FileState.ActiveFile]) -> AnyView
     
@@ -190,16 +181,6 @@ struct RecentlyFilesProvider: View {
     private var files: FetchedResults<File>
     
     @State private var linkedFolderIndex = LinkedFolderIndexState.shared
-    
-    @FetchRequest(
-        sortDescriptors: [
-            .init(keyPath: \CollaborationFile.visitedAt, ascending: false),
-            .init(keyPath: \CollaborationFile.updatedAt, ascending: false),
-        ],
-        animation: .default
-    )
-    private var collaborationFiles: FetchedResults<CollaborationFile>
-    
     
     @State private var recentlyFiles: [FileState.ActiveFile] = []
     @State private var lastRecentlyFilesKey: [RecentlyFilePresentationKey] = []
@@ -233,30 +214,6 @@ struct RecentlyFilesProvider: View {
         let colorScheme: ColorScheme
         let fileIDs: [String]
     }
-
-    private var collaborationFilesRefreshKey: [FileRefreshKey] {
-        collaborationFiles.map {
-            FileRefreshKey(
-                id: $0.objectID.uriRepresentation().absoluteString,
-                visitedAt: $0.visitedAt,
-                updatedAt: $0.updatedAt,
-                createdAt: $0.createdAt
-            )
-        }
-    }
-
-    private var cloudStorageRefreshKey: [RecentlyFilePresentationKey] {
-        cloudStorageDocumentStore
-            .indexedDocumentReferences(in: cloudStorageConnections.locations)
-            .map {
-                RecentlyFilePresentationKey(
-                    id: $0.id,
-                    name: $0.lastKnownName,
-                    updatedAt: $0.lastKnownModifiedAt
-                )
-            }
-            .sorted { $0.id < $1.id }
-    }
     
     var body: some View {
         content(recentlyFiles)
@@ -266,19 +223,12 @@ struct RecentlyFilesProvider: View {
             .watch(value: filesRefreshKey) { _ in
                 getRecentlyFiles()
             }
-            .watch(value: collaborationFilesRefreshKey) { _ in
-                getRecentlyFiles()
-            }
-            .watch(value: cloudStorageRefreshKey) { _ in
-                getRecentlyFiles()
-            }
             .watch(value: colorScheme) { _ in
                 getRecentlyFiles()
             }
             .watch(value: scenePhase) { newValue in
                 if newValue == .active {
                     getRecentlyFiles()
-                    prioritizeCloudStorageRecents()
                 }
             }
             .onReceive(localFolderState.itemRemovedPublisher) { path in
@@ -292,7 +242,6 @@ struct RecentlyFilesProvider: View {
             }
             .onAppear {
                 getRecentlyFiles()
-                prioritizeCloudStorageRecents()
             }
     }
 
@@ -308,10 +257,6 @@ struct RecentlyFilesProvider: View {
     }
     
     private func getRecentlyFiles() {
-        // Recently means visited in the last 7 days
-        // let calendar = Calendar.current
-        // let sevenDaysAgo = calendar.date(byAdding: .day, value: -7, to: Date()) ?? Date()
-        
         var allDatedFiles: [FileState.ActiveFile : Date] = [:]
         
         // files
@@ -323,21 +268,6 @@ struct RecentlyFilesProvider: View {
         for entry in linkedFolderIndex.recentFiles {
             allDatedFiles[.localFile(entry.url)] = entry.modifiedAt
         }
-        
-        // Collaboration files
-        collaborationFiles.forEach { file in
-            allDatedFiles[.collaborationFile(file)] = file.visitedAt ?? file.updatedAt ?? file.createdAt ?? .distantPast
-        }
-
-        // Cloud Storage documents use the provider's modification date as a
-        // lightweight recently-used approximation, matching linked folders.
-        cloudStorageDocumentStore
-            .indexedDocumentReferences(in: cloudStorageConnections.locations)
-            .forEach { reference in
-                allDatedFiles[.cloudStorageFile(reference)] =
-                    reference.lastKnownModifiedAt ?? .distantPast
-            }
-        
         
         let sortedAllFiles = allDatedFiles.sorted(by: {
             $0.value > $1.value
@@ -372,14 +302,6 @@ struct RecentlyFilesProvider: View {
             name: file.name,
             updatedAt: file.updatedAt
         )
-    }
-
-    private func prioritizeCloudStorageRecents() {
-        Task { @MainActor in
-            await CloudStorageSyncService.shared.prioritizeRecentlyModifiedDocuments(
-                connections: cloudStorageConnections
-            )
-        }
     }
 }
 

@@ -2,10 +2,83 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>excalidraw</string>
+			</array>
+			<key>CFBundleTypeIconFile</key>
+			<string>ExcalidrawDocument.icns</string>
+			<key>CFBundleTypeIconFiles</key>
+			<array>
+				<string>ExcalidrawDocument-64.png</string>
+				<string>ExcalidrawDocument-128.png</string>
+				<string>ExcalidrawDocument-320.png</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>excalidraw</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.chocoford.excalidrawFile</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>excalidraw.png</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>excalidraw PNG</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.png</string>
+				<string>com.chocoford.excalidrawPNG</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<string>excalidraw.svg</string>
+			</array>
+			<key>CFBundleTypeName</key>
+			<string>excalidraw SVG</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.svg-image</string>
+				<string>com.chocoford.excalidrawSVG</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>excalidraw library</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.chocoford.excalidrawlibFile</string>
+			</array>
+		</dict>
+	</array>
     <key>CFBundleURLTypes</key>
     <array><dict>
         <key>CFBundleURLName</key><string>Agent Boards</string>
-        <key>CFBundleURLSchemes</key><array><string>agentboards</string></array>
+        <key>CFBundleURLSchemes</key><array><string>agentboards</string><string>agentboards-https</string></array>
     </dict></array>
     <key>NSAppTransportSecurity</key>
     <dict>
@@ -21,13 +94,8 @@
             </dict>
         </dict>
     </dict>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>msauthv2</string>
-		<string>msauthv3</string>
-	</array>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>ExcalidrawZ uses screen capture to freeze the current screen for annotation.</string>
+	<string>Agent Boards uses screen capture to freeze the current screen for annotation.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.apple.corespotlightitem</string>
@@ -292,7 +360,5 @@
 			</dict>
 		</dict>
 	</array>
-	<key>SUEnableAutomaticChecks</key>
-	<false/>
 </dict>
 </plist>

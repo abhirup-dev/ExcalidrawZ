@@ -14,7 +14,6 @@ import ChocofordUI
 struct CompactExcalidrawHomeView: View {
     private enum HomeTab: Hashable {
         case recently
-        case collaboration
         case browse
         case search
     }
@@ -58,20 +57,6 @@ struct CompactExcalidrawHomeView: View {
                         )
                         .onAppear {
                             fileState.currentActiveGroup = nil
-                        }
-                }
-                Tab(
-                    .localizable(.collaborationHomeTitle),
-                    systemImage: SFSymbol.person3Fill.rawValue,
-                    value: HomeTab.collaboration
-                ) {
-                    CompactCollaborationHomeView()
-                        .environment(
-                            \.fileHomeItemTransitionSourceEnabled,
-                            selectedTab == .collaboration
-                        )
-                        .onAppear {
-                            fileState.currentActiveGroup = .collaboration
                         }
                 }
                 Tab(

@@ -15,7 +15,6 @@ import SFSafeSymbols
 struct CompactBrowseRootView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(FileState.self) private var fileState
-    @State private var cloudStorageConnections = CloudStorageConnectionStore.shared
     @AppStorage(LinkedStorageRootOrder.storageKey) private var savedRootOrder = ""
 
     @FetchRequest
@@ -109,7 +108,7 @@ struct CompactBrowseRootView: View {
             expandableSection(isExpanded: $isLocalSectionExpanded) {
                 LocalFoldersProvider { folders in
                     let roots = LinkedStorageRoot.ordered(
-                        LinkedStorageRoot.defaults(localFolders: Array(folders), connections: cloudStorageConnections),
+                        LinkedStorageRoot.defaults(localFolders: Array(folders)),
                         savedOrder: savedRootOrder
                     )
                     ForEach(roots) { root in
@@ -134,38 +133,12 @@ struct CompactBrowseRootView: View {
                                         showsSwipeActions: true
                                     )
                                 )
-                            case .cloud(let location):
-                                let rootFolder = CloudStorageFolderReference.root(of: location)
-                                NavigationLink(value: rootFolder) {
-                                    Label {
-                                        Text(location.displayName)
-                                    } icon: {
-                                        CloudStorageProviderIcon(
-                                            providerID: location.providerID,
-                                            size: 20,
-                                            accountDisplayName: cloudStorageConnections
-                                                .account(for: location)?
-                                                .displayName
-                                        )
-                                    }
-                                }
-                                .modifier(
-                                    CloudStorageLocationActionsModifier(
-                                        location: location,
-                                        showsSwipeActions: true
-                                    )
-                                )
                         }
                     }
 
                     if roots.isEmpty {
-                        LinkedStorageAddMenu { isLoading in
-                            if isLoading {
-                                ProgressView()
-                                    .controlSize(.small)
-                            } else {
-                                Label("Add Storage", systemImage: "link.badge.plus")
-                            }
+                        LinkedStorageAddMenu { _ in
+                            Label("Link Local Folder", systemImage: "folder.badge.plus")
                         }
                     }
                 }
@@ -182,16 +155,6 @@ struct CompactBrowseRootView: View {
                     .toolbarVisibility(editMode.isEditing ? .hidden : .visible, for: .tabBar)
             } else {
                 navigationDestination(objectID)
-            }
-        }
-        .navigationDestination(for: CloudStorageFolderReference.self) { folder in
-            if #available(iOS 18.0, *) {
-                CompactCloudStorageBrowserView(folder: folder)
-                    .environment(\.editMode, $editMode)
-                    .toolbarVisibility(editMode.isEditing ? .hidden : .visible, for: .tabBar)
-            } else {
-                CompactCloudStorageBrowserView(folder: folder)
-                    .environment(\.editMode, $editMode)
             }
         }
     }

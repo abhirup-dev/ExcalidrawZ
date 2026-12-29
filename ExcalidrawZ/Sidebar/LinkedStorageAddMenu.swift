@@ -4,37 +4,17 @@
 //
 
 import SwiftUI
-import SwiftyAlert
 #if os(macOS)
 import AppKit
 #endif
 
-/// Shared entry point for linking local folders and provider-backed storage.
-/// It owns the complete connection flow so Sidebar and compact Browse stay aligned.
-private enum LinkedStorageSheetRoute: Identifiable {
-    case serverCredentials(CloudStorageProviderDescriptor)
-    case folderPicker(CloudStorageFolderPickerContext)
-
-    var id: String {
-        switch self {
-            case .serverCredentials(let descriptor):
-                "credentials:\(descriptor.id.rawValue)"
-            case .folderPicker(let context):
-                "folder-picker:\(context.id.uuidString)"
-        }
-    }
-}
-
+/// Entry point for linking local folders in the sidebar and compact browse views.
 struct LinkedStorageAddMenu<AdditionalContent: View, Label: View>: View {
-
-    @Environment(\.alertToast) private var alertToast
-    @State private var connections = CloudStorageConnectionStore.shared
-    @State private var sheetRoute: LinkedStorageSheetRoute?
-    @State private var preparingProviderID: CloudStorageProviderID?
     @State private var isImportLocalFolderDialogPresented = false
 
     private let additionalContent: () -> AdditionalContent
     private let label: (Bool) -> Label
+    private let hasAdditionalContent: Bool
 
     init(
         @ViewBuilder additionalContent: @escaping () -> AdditionalContent,
@@ -42,198 +22,40 @@ struct LinkedStorageAddMenu<AdditionalContent: View, Label: View>: View {
     ) {
         self.additionalContent = additionalContent
         self.label = label
+        self.hasAdditionalContent = AdditionalContent.self != EmptyView.self
     }
 
     var body: some View {
-        ZStack {
-            if isLoading {
-                label(true)
-                    .transition(.opacity)
-            } else {
-                addStorageMenu
-                    .transition(.opacity)
-            }
-        }
-        .animation(.smooth, value: isLoading)
-        .modifier(
-            ImportLocalFolderModifier(
-                isPresented: $isImportLocalFolderDialogPresented
-            )
-        )
-        .sheet(item: $sheetRoute) { route in
-            switch route {
-                case .serverCredentials(let descriptor):
-                    CloudStorageServerConnectionSheet(
-                        providerName: descriptor.displayName,
-                        connectedAccounts: connections.accounts(for: descriptor.id),
-                        onSelectAccount: { [connections, sheetRoute = $sheetRoute] account in
-                            try await LinkedStorageConnectionFlow.preparePicker(
-                                providerID: descriptor.id,
-                                account: account,
-                                connections: connections,
-                                sheetRoute: sheetRoute
-                            )
-                        }
-                    ) { [connections, sheetRoute = $sheetRoute] credentials in
-                        try await LinkedStorageConnectionFlow.selectLocation(
-                            with: descriptor.id,
-                            account: nil,
-                            connectionInput: .serverCredentials(credentials),
-                            connections: connections,
-                            sheetRoute: sheetRoute
-                        )
-                    }
-                case .folderPicker(let context):
-                    CloudStorageFolderPicker(context: context) { folder in
-                        connections.saveLocation(
-                            providerID: context.providerID,
-                            account: context.account,
-                            folder: folder
-                        )
-                    }
-            }
-        }
-    }
+        SwiftUI.Group {
+            if hasAdditionalContent {
+                Menu {
+                    additionalContent()
 
-    private var addStorageMenu: some View {
-        Menu {
-            additionalContent()
-
-            Button {
-                isImportLocalFolderDialogPresented = true
-            } label: {
-                SwiftUI.Label {
-                    Text(.localizable(.linkedStorageLinkLocalFolder))
-                } icon: {
-                    LinkedStorageLocalFolderIcon(size: 16)
-                }
-            }
-            .labelStyle(.titleAndIcon)
-
-            Section(.localizable(.linkedStorageCloudStorageSection)) {
-                ForEach(connections.providerDescriptors, id: \.id) { descriptor in
                     Button {
-                        addLocation(to: descriptor.id)
+                        isImportLocalFolderDialogPresented = true
                     } label: {
                         SwiftUI.Label {
-                            Text(descriptor.displayName)
+                            Text(.localizable(.linkedStorageLinkLocalFolder))
                         } icon: {
-                            CloudStorageProviderIcon(providerID: descriptor.id, size: 16)
+                            LinkedStorageLocalFolderIcon(size: 16)
                         }
                     }
                     .labelStyle(.titleAndIcon)
-                    .badge(menuBadge(for: descriptor))
+                } label: {
+                    label(false)
+                }
+                .menuIndicator(.hidden)
+            } else {
+                Button {
+                    isImportLocalFolderDialogPresented = true
+                } label: {
+                    label(false)
                 }
             }
-        } label: {
-            label(false)
         }
-        .menuIndicator(.hidden)
-    }
-
-    private var isLoading: Bool {
-        preparingProviderID != nil || !connections.connectingProviderIDs.isEmpty
-    }
-
-    private func addLocation(to providerID: CloudStorageProviderID) {
-        guard preparingProviderID == nil else { return }
-        if let descriptor = descriptor(for: providerID),
-           descriptor.connectionMethod == .serverCredentials {
-            sheetRoute = .serverCredentials(descriptor)
-            return
-        }
-
-        preparingProviderID = providerID
-        Task { [connections, sheetRoute = $sheetRoute] in
-            defer { preparingProviderID = nil }
-            do {
-                try await LinkedStorageConnectionFlow.selectLocation(
-                    with: providerID,
-                    account: connections.accounts(for: providerID).first,
-                    connectionInput: nil,
-                    connections: connections,
-                    sheetRoute: sheetRoute
-                )
-            } catch CloudStorageError.authorizationCancelled {
-                return
-            } catch {
-                alertToast(error)
-            }
-        }
-    }
-
-    private func menuBadge(
-        for descriptor: CloudStorageProviderDescriptor
-    ) -> Text? {
-        if descriptor.id == .webDAV {
-            return Text(.localizable(.generalBadgeBeta))
-                .foregroundColor(.yellow)
-                .bold()
-        }
-        if !connections.accounts(for: descriptor.id).isEmpty {
-            return Text(.localizable(.cloudStorageConnectedBadge))
-                .foregroundColor(.green)
-                .bold()
-        }
-        return nil
-    }
-
-    private func descriptor(
-        for providerID: CloudStorageProviderID
-    ) -> CloudStorageProviderDescriptor? {
-        connections.providerDescriptors.first { $0.id == providerID }
-    }
-
-}
-
-@MainActor
-private enum LinkedStorageConnectionFlow {
-    static func selectLocation(
-        with providerID: CloudStorageProviderID,
-        account: CloudStorageAccount?,
-        connectionInput: CloudStorageConnectionInput?,
-        connections: CloudStorageConnectionStore,
-        sheetRoute: Binding<LinkedStorageSheetRoute?>
-    ) async throws {
-        let selection = try await connections.selectLocation(
-            with: providerID,
-            account: account,
-            connectionInput: connectionInput
-        )
-        switch selection {
-            case .browse(let account):
-                try await preparePicker(
-                    providerID: providerID,
-                    account: account,
-                    connections: connections,
-                    sheetRoute: sheetRoute
-                )
-            case .selected(let account, let folder):
-                connections.saveLocation(
-                    providerID: providerID,
-                    account: account,
-                    folder: folder
-                )
-                sheetRoute.wrappedValue = nil
-        }
-    }
-
-    static func preparePicker(
-        providerID: CloudStorageProviderID,
-        account: CloudStorageAccount,
-        connections: CloudStorageConnectionStore,
-        sheetRoute: Binding<LinkedStorageSheetRoute?>
-    ) async throws {
-        let session = try await connections.makeSession(
-            providerID: providerID,
-            account: account
-        )
-        sheetRoute.wrappedValue = .folderPicker(
-            CloudStorageFolderPickerContext(
-                providerID: providerID,
-                providerName: connections.providerDescriptors.first(where: { $0.id == providerID })?.displayName ?? String(localizable: .linkedStorageCloudStorageFallbackName),
-                account: account,
-                session: session
+        .modifier(
+            ImportLocalFolderModifier(
+                isPresented: $isImportLocalFolderDialogPresented
             )
         )
     }

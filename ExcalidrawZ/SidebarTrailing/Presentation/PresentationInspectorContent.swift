@@ -27,7 +27,6 @@ struct PresentationInspectorContent: View {
     @Environment(AppPreference.self) private var appPreference
 
     @Bindable private var model: ExcalidrawPresentationModel
-    @Bindable private var store = Store.shared
     @Bindable private var presentationController = ExcalidrawPresentationController.shared
     @State private var pendingReloadTask: Task<Void, Never>?
     // File switches can outlive the debounce window, so saves stay isolated by file.
@@ -76,15 +75,8 @@ struct PresentationInspectorContent: View {
 
     var body: some View {
         ZStack {
-            if store.canUsePresentation {
-                contentView
-                    .transition(.opacity)
-            } else {
-                PresentationWelcomeView {
-                    store.togglePaywall(reason: .presentation)
-                }
+            contentView
                 .transition(.opacity)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toolbar {
@@ -97,10 +89,8 @@ struct PresentationInspectorContent: View {
                 if usesInspectorToolbarChrome {
                     presentationHeaderToolbar
                 }
-                if store.canUsePresentation {
-                    ToolbarItem(placement: .primaryAction) {
-                        startPresentationButton
-                    }
+                ToolbarItem(placement: .primaryAction) {
+                    startPresentationButton
                 }
             }
         }
@@ -175,10 +165,6 @@ struct PresentationInspectorContent: View {
             .labelStyle(.iconOnly)
         }
         .help(String(localizable: .menubarOpenViewerWindow))
-        .modifier(FeatureDiscoveryTipModifier(
-            kind: .viewerWindow,
-            isEnabled: canShowViewerTip
-        ))
     }
 #endif
 

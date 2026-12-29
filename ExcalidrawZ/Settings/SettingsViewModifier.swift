@@ -63,28 +63,16 @@ struct SettingsSheetPresentationModifier: ViewModifier {
 #if os(iOS)
 struct SettingsSheetModifier: ViewModifier {
     @Binding var isPresented: Bool
-    @State private var pendingUpgradeReason: Store.ReachPaywallReason?
 
     func body(content: Content) -> some View {
-        content.sheet(isPresented: $isPresented, onDismiss: presentPendingUpgrade) {
-            SettingsSheetContent { reason in
-                pendingUpgradeReason = reason
-                isPresented = false
-            }
+        content.sheet(isPresented: $isPresented) {
+            SettingsSheetContent()
         }
-    }
-
-    private func presentPendingUpgrade() {
-        guard let reason = pendingUpgradeReason else { return }
-        pendingUpgradeReason = nil
-        Store.shared.togglePaywall(reason: reason)
     }
 }
 
 private struct SettingsSheetContent: View {
     @Environment(\.containerHorizontalSizeClass) private var containerHorizontalSizeClass
-
-    let onUpgrade: @MainActor (Store.ReachPaywallReason) -> Void
 
     private var usesRegularWidth: Bool { containerHorizontalSizeClass == .regular }
 
@@ -99,7 +87,7 @@ private struct SettingsSheetContent: View {
     }
 
     private var settings: some View {
-        SettingsView(usesRegularWidth: usesRegularWidth, onUpgrade: onUpgrade)
+        SettingsView(usesRegularWidth: usesRegularWidth)
             .presentationContentInteraction(.scrolls)
             .swiftyAlert()
     }

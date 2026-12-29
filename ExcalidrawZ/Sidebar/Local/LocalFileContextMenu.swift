@@ -91,7 +91,6 @@ struct LocalFileMenuProvider: View {
                 
                 // Also update checkpoints
                 updateCheckpoints(oldURL: file, newURL: newURL)
-                rebindMCPFileAccessOverride(oldURL: file, newURL: newURL)
                 
                 localFolderState.itemRenamedPublisher.send(newURL.filePath)
             }
@@ -99,10 +98,6 @@ struct LocalFileMenuProvider: View {
         } catch {
             alertToast(error)
         }
-    }
-
-    private func rebindMCPFileAccessOverride(oldURL: URL, newURL: URL) {
-        MCPFileAccessGuard.rebindLegacyLocalFileOverride(from: oldURL, to: newURL)
     }
     
     private func updateCheckpoints(oldURL: URL, newURL: URL) {

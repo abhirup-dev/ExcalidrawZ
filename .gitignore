@@ -102,7 +102,8 @@ Config/Overrides.xcconfig
 Config/Secrets.plist
 PRIVATE_TIPS.md
 CLAUDE.md
-/docs/
+/docs/*
+!/docs/upstream-disabled.md
 ExcalidrawZUIPlayground
 ExcalidrawZ/**/*.md
 ExcalidrawZ/SidebarTrailing/AIChat/**/*.json

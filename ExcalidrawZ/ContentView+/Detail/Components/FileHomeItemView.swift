@@ -822,11 +822,7 @@ private struct FileHomeItemContextMenuModifier: ViewModifier {
                 case .temporaryFile:
                     // TemporaryFile never missing
                     content
-                case .collaborationFile(let room):
-                    // Missing CollaborationFile no matter
-                    content
-                        .modifier(CollaborationFileContextMenuModifier(file: room))
-                case .cloudStorageFile:
+                case .collaborationFile, .cloudStorageFile:
                     content
             }
         } else {
@@ -840,12 +836,8 @@ private struct FileHomeItemContextMenuModifier: ViewModifier {
                 case .temporaryFile(let url):
                     content
                         .modifier(TemporaryFileContextMenuModifier(file: url))
-                case .collaborationFile(let collaborationFile):
+                case .collaborationFile, .cloudStorageFile:
                     content
-                        .modifier(CollaborationFileContextMenuModifier(file: collaborationFile))
-                case .cloudStorageFile(let reference):
-                    content
-                        .modifier(CloudStorageFileActionsModifier(reference: reference))
             }
         }
     }

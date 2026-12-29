@@ -419,14 +419,6 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                         NewGroupButton(parentID: folder.objectID)
                         FileHomeGroupActionsMenu(group: folder)
                             .id(folder.objectID)
-                    case .cloudStorageFolder(let folder):
-                        NewGroupButton(
-                            type: .cloudStorageFolder,
-                            parentID: nil,
-                            cloudStorageParent: folder
-                        )
-                        CloudStorageFileHomeActionsMenu(folder: folder)
-                            .id(folder.id)
                     default:
                         EmptyView()
                 }
@@ -446,10 +438,6 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
         }
         .disabled(isLockingFile)
         .help(String(localizable: .lockFileTitle))
-        .modifier(FeatureDiscoveryTipModifier(
-            kind: .lockFile,
-            isEnabled: !isLockingFile
-        ))
     }
 
     @ViewBuilder
@@ -698,31 +686,8 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
-                    case .collaborationFile(let collaborationFile):
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading) {
-                                Text(collaborationFile.name ?? String(localizable: .generalUntitled))
-                                    .font(.headline)
-                                Text(collaborationFile.updatedAt?.formatted() ?? String(localizable: .generalFileNeverModified))
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondary)
-                            }
-                            
-                            if containerHorizontalSizeClass != .compact {
-                                CollaborationMembersPopoverButton()
-                            }
-                        }
-                    case .cloudStorageFile(let reference):
-                        VStack(alignment: .leading) {
-                            Text(activeFile.name ?? reference.lastKnownName)
-                                .font(.headline)
-                            Text(
-                                activeFile.updatedAt?.formatted()
-                                    ?? String(localizable: .generalFileNeverModified)
-                            )
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
+                    case .collaborationFile, .cloudStorageFile:
+                        EmptyView()
                 }
             }
             .frame(width: 120, alignment: .leading)
@@ -792,18 +757,8 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
                         } label: {
                             fileMenuLabel()
                         }
-                    case .collaborationFile(let collaborationFile):
-                        CollaborationFileMenu(file: collaborationFile) {
-                            fileMenuLabel()
-                        }
-                    case .cloudStorageFile(let reference):
-                        fileMenuLabel()
-                            .modifier(
-                                CloudStorageFileActionsModifier(
-                                    reference: reference,
-                                    presentation: .fileMenu
-                                )
-                            )
+                    case .collaborationFile, .cloudStorageFile:
+                        EmptyView()
                 }
             }
             .labelsHidden()
@@ -900,38 +855,6 @@ struct NavigationBackButton: View {
             }
         } label: {
             Label(.localizable(.navigationButtonBack), systemSymbol: .chevronBackward)
-        }
-    }
-}
-
-struct CollaborationMembersPopoverButton: View {
-    @Environment(FileState.self) private var fileState
-    
-    @State private var isCollaboratorPopoverPresented = false
-    
-    init() {}
-    
-    var body: some View {
-        HStack(spacing: 0) {
-            Button {
-                isCollaboratorPopoverPresented.toggle()
-            } label: {
-                Label("Collborators", systemSymbol: .person2)
-            }
-            .disabled(fileState.currentCollaborators.isEmpty)
-            .popover(isPresented: $isCollaboratorPopoverPresented, arrowEdge: .bottom) {
-                if #available(macOS 13.0, *) {
-                    CollaboratorsList()
-                        .scrollContentBackground(.hidden)
-                } else {
-                    CollaboratorsList()
-                }
-                
-            }
-            
-            Text("\(fileState.currentCollaborators.count)")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 }

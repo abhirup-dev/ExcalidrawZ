@@ -87,56 +87,15 @@
 				<string>excalidrawz</string>
 			</array>
 		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>Microsoft Authentication</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>msauth.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>Dropbox Authentication</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>db-60tm26t6cjqvtab</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>Google Drive Authentication</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>com.googleusercontent.apps.631382213850-10p6m3ll4qciil2019apcg1lv80itv4b</string>
-			</array>
-		</dict>
 	</array>
 	<key>ExcalidrawZAppGroupIdentifier</key>
 	<string>$(APP_GROUP_IDENTIFIER)</string>
-	<key>LSApplicationQueriesSchemes</key>
-	<array>
-		<string>msauthv2</string>
-		<string>msauthv3</string>
-	</array>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>ExcalidrawZ uses screen capture to freeze the current screen for annotation.</string>
+	<string>Agent Boards uses screen capture to freeze the current screen for annotation.</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.apple.corespotlightitem</string>
 	</array>
-	<key>SUEnableInstallerLauncherService</key>
-	<true/>
-	<key>SUFeedURL</key>
-	<string>https://excalidrawz.chocoford.com/downloads/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>GVyyXynnnx8V+9I0OUy/rNRJen+ZFzRd6YhJYuaInbw=</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

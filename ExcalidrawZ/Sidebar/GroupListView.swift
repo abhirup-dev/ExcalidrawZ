@@ -73,7 +73,7 @@ struct GroupListView: View {
                                         HStack {
                                             Image(systemSymbol: .house)
                                                 .frame(width: 30, alignment: .leading)
-                                            Text(localizable: .sidebarRowHomeTitle)
+                                            Text("All Boards")
                                         }
                                     }
                                     .buttonStyle(
@@ -86,34 +86,6 @@ struct GroupListView: View {
 #if os(macOS)
                                     if LiveBoards.enabled { BoardTabs() }
 #endif
-                                
-                                    Button {
-                                        fileState.setActiveFile(nil)
-                                        fileState.setActiveGroupIfNeeded(.collaboration)
-                                    } label: {
-                                        HStack {
-                                            Image(systemSymbol: .person3)
-                                                .frame(width: 30, alignment: .leading)
-                                            Text(.localizable(.sidebarGroupRowCollaborationTitle))
-                                        
-                                            Spacer()
-                                        
-                                            if !fileState.collaboratingFilesState.values.filter({$0 == .loaded}).isEmpty {
-                                                Text(
-                                                    fileState.collaboratingFilesState.values.filter({$0 == .loaded}).count.formatted()
-                                                )
-                                                .foregroundStyle(.secondary)
-                                                .padding(.trailing, 4)
-                                            }
-                                        }
-                                    }
-                                    .buttonStyle(
-                                        .excalidrawSidebarRow(
-                                            isSelected: fileState.currentActiveGroup == .collaboration,
-                                            isMultiSelected: false
-                                        )
-                                    )
-                                    .id(SidebarGroupScrollTarget.collaboration)
                                 
                                     // Temporary
                                     if !fileState.temporaryFiles.isEmpty {

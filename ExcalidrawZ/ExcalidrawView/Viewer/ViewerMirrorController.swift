@@ -81,7 +81,6 @@ final class ViewerMirrorController {
     /// SwiftUI may reuse a Window scene's content after it closes. Prepare the
     /// session at the open action rather than relying on its view task restarting.
     func prepareForOpeningViewer() {
-        FeatureDiscoveryTips.didOpenViewer()
         if session == nil {
             session = ViewerMirrorSession(
                 isFollowingCamera: isFollowingCamera,

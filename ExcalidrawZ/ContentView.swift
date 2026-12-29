@@ -21,7 +21,6 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppPreference.self) var appPreference
     @Environment(LockedContentStateStore.self) private var lockedContentState
-    @Bindable private var cloudStorageConnections = CloudStorageConnectionStore.shared
 #if os(macOS)
     @Bindable private var applicationTerminationPresentation = ApplicationTerminationPresentationCoordinator.shared
 #endif
@@ -60,10 +59,6 @@ struct ContentView: View {
             .navigationTitle("")
 #endif
             .modifier(PrintModifier())
-            .modifier(WhatsNewSheetViewModifier())
-            .modifier(NewRoomModifier())
-            .modifier(StoreKitEntitlementRefreshModifier())
-            .modifier(PaywallModifier())
             .modifier(SettingsSheetPresentationModifier())
             .modifier(SearchableModifier())
             .modifier(OpenFromURLModifier())
@@ -81,9 +76,8 @@ struct ContentView: View {
             // Board menu commands and ⌘⇧[ / ⌘⇧] follow the key window only.
             .focusedSceneValue(\.liveBoards, workspace)
             .focusedSceneValue(\.boardStep) { workspace.step($0, in: fileState) }
-            .handlesExternalEvents(preferring: ["agentboards"], allowing: ["*"])
             .onOpenURL { url in
-                if url.scheme == "agentboards", let link = LiveBoards.parse(url.absoluteString) {
+                if ["agentboards", "agentboards-https"].contains(url.scheme ?? ""), let link = LiveBoards.parse(url.absoluteString) {
                     workspace.show(link, in: fileState)
                 }
             }
@@ -131,16 +125,6 @@ struct ContentView: View {
             .onReceive(NotificationCenter.default.publisher(for: .toggleInspector)) { notification in
                 handleToggleInspector(notification)
             }
-            .onReceive(
-                NotificationCenter.default.publisher(
-                    for: .cloudStorageItemIdentityDidChange
-                )
-            ) { notification in
-                guard let change = notification.object as? CloudStorageItemIdentityChange else {
-                    return
-                }
-                fileState.applyCloudStorageIdentityChange(change)
-            }
             .modifier(LockedContentEventModifier(fileState: fileState))
             .modifier(ActiveFileAvailabilityModifier(fileState: fileState))
             .watch(value: fileState.currentActiveFile) { newValue in
@@ -157,11 +141,6 @@ struct ContentView: View {
                     colorScheme: colorScheme
                 )
             }
-            .task(id: connectedCloudStorageLocationIDs) {
-                await fileState.reconcileCloudStorageLocations(
-                    connectedCloudStorageLocationIDs
-                )
-            }
             .withContainerSize()
             .task {
 #if os(macOS)
@@ -175,10 +154,6 @@ struct ContentView: View {
                         layoutState.isInspectorPresented = false
                         try? await Task.sleep(nanoseconds: Self.activeFileCloseInspectorDismissalDelay)
                     }
-                    ExcalidrawMCPAppBridge.shared.register(
-                        fileState: fileState,
-                        context: viewContext
-                    )
                     FileCoverCacheCoordinator.shared.register(
                         fileState: fileState,
                         lockedContentState: lockedContentState,
@@ -203,10 +178,6 @@ struct ContentView: View {
     }
 #endif
 
-    private var connectedCloudStorageLocationIDs: Set<UUID> {
-        Set(cloudStorageConnections.locations.map(\.id))
-    }
-    
     @ViewBuilder
     private func content() -> some View {
         ZStack {

@@ -10,7 +10,6 @@ import Foundation
 import SwiftUI
 import Logging
 import CoreSpotlight
-import MSAL
 
 extension Notification.Name {
     static let didOpenFromUrls = Notification.Name("DidOpenFromUrls")
@@ -233,23 +232,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         logger.warning("Remote notification registration failed: \(error)")
     }
     
-    func application(_ sender: NSApplication, openFile filename: String) -> Bool {
-        logger.info("application did open file")
-        return true
-    }
-    
-    func application(_ sender: Any, openFileWithoutUI filename: String) -> Bool {
-        return true
-    }
-    
-    func application(_ sender: NSApplication, openFiles filenames: [String]) {
-        logger.info(#function)
-    }
-    
-    func application(_ application: NSApplication, open urls: [URL]) {
-        logger.info("\(#function), urls: \(urls)")
-    }
-    
     // Continuous Activity
     func application(
         _ application: NSApplication,
@@ -304,10 +286,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         open url: URL,
         options: [UIApplication.OpenURLOptionsKey: Any] = [:]
     ) -> Bool {
-        MSALPublicClientApplication.handleMSALResponse(
-            url,
-            sourceApplication: options[.sourceApplication] as? String
-        )
+        false
     }
 }
 #endif
