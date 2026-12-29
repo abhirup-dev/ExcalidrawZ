@@ -1,46 +1,6 @@
 #if os(macOS)
 import SwiftUI
 
-struct BoardDirectory: Decodable, Sendable {
-    struct Info: Decodable, Sendable {
-        let id: String
-        let elements, viewers: Int
-        let openComments, rev: Int?
-        let updatedAt, lastEditedAt: Double?
-    }
-    let boards: [Info]
-
-    private struct Health: Decodable { let instance: String }
-
-    static func identity(_ origin: URL) async -> String? {
-        let request = URLRequest(url: origin.appending(path: "v2/health"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 3)
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-        return try? JSONDecoder().decode(Health.self, from: data).instance
-    }
-
-    static func fetch(_ origin: URL) async -> BoardDirectory? {
-        do {
-            let endpoint = origin.appending(path: "v2/boards").appending(queryItems: [URLQueryItem(name: "include", value: "activity")])
-            let request = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 5)
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return try JSONDecoder().decode(Self.self, from: data)
-        } catch { return nil }
-    }
-}
-
-struct HomeEntry: Identifiable {
-    let id: URL
-    let info: BoardDirectory.Info?
-    let local: Bool
-    let unavailable: Bool
-    var name: String { id.lastPathComponent }
-    var source: String { local ? "This Mac" : (id.host ?? "Remote") }
-    var activity: Double { info?.lastEditedAt ?? info?.updatedAt ?? 0 }
-    var date: Date { Date(timeIntervalSince1970: activity / 1000) }
-}
-
 struct BoardHome: View {
     @Environment(LiveBoards.self) private var workspace
     @Environment(FileState.self) private var files
@@ -50,7 +10,7 @@ struct BoardHome: View {
     @State private var alphabetical = false
     @State private var loading = true
     @State private var loaded = false
-    @State private var localOffline = false
+    @State private var offline: [URL] = []
     @State private var refreshID = 0
     @State private var copied: URL?
 
@@ -60,13 +20,13 @@ struct BoardHome: View {
 
     private var visible: [HomeEntry] {
         let result = entries.filter { item in
-            guard search.isEmpty || item.id.absoluteString.localizedCaseInsensitiveContains(search) else { return false }
+            guard item.matches(search) else { return false }
             switch scope {
             case .all: return true
             case .active: return (item.info?.viewers ?? 0) > 0
             case .local: return item.local
-            case .remote: return !item.local
-            case .open: return workspace.tabs.contains(item.id)
+            case .remote: return !item.local || item.shared
+            case .open: return item.locations.contains(where: workspace.tabs.contains)
             case .discussion: return (item.info?.openComments ?? 0) > 0
             }
         }
@@ -87,6 +47,19 @@ struct BoardHome: View {
                 }
                 Spacer()
                 if loading { ProgressView().controlSize(.small) }
+                let disconnected = offline.filter { $0 != LiveBoards.local }
+                if !disconnected.isEmpty {
+                    Menu("Offline (\(disconnected.count))") {
+                        ForEach(disconnected, id: \.self) { origin in
+                            Button("Forget " + origin.absoluteString) {
+                                if let link = workspace.remote.first(where: { LiveBoards.origin($0) == origin }) {
+                                    workspace.forgetServer(link)
+                                    refreshID += 1
+                                }
+                            }
+                        }
+                    }.fixedSize()
+                }
                 sortButton
                 Button { refreshID += 1 } label: { Label("Refresh", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly).help("Refresh boards").disabled(loading)
@@ -95,7 +68,7 @@ struct BoardHome: View {
                 HStack(spacing: 16) { filters; Spacer(minLength: 0); searchBox.frame(minWidth: 260, maxWidth: 410) }
                 VStack(alignment: .leading, spacing: 10) { filters; searchBox }
             }
-            if localOffline { Label("Local engine unavailable", systemImage: "wifi.slash").foregroundStyle(.secondary) }
+            if offline.contains(LiveBoards.local) { Label("Local engine unavailable", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if rows.isEmpty && !loading {
@@ -191,11 +164,16 @@ struct BoardHome: View {
                                 }
                             }
                         } else {
-                            Text(item.unavailable ? "Unavailable" : "Empty board").foregroundStyle(.gray)
+                            Text("Empty board").foregroundStyle(.gray)
                         }
                     }.clipShape(RoundedRectangle(cornerRadius: 7))
                     Text(item.name).font(.headline).lineLimit(1).truncationMode(.middle)
                     HStack {
+                        if item.shared {
+                            Image(systemName: "person.2.fill")
+                                .accessibilityLabel("Also on other machines")
+                                .help("Separate copies. Opens " + item.source + " by default.")
+                        }
                         Text(item.source).lineLimit(1)
                         Spacer()
                         if item.activity > 0 {
@@ -206,13 +184,18 @@ struct BoardHome: View {
             }.buttonStyle(.plain).help(item.id.absoluteString)
             HStack {
                 if let info = item.info {
-                    Label(String(info.viewers), systemImage: "person.2")
+                    Label(String(info.viewers), systemImage: "eye")
                         .foregroundStyle(info.viewers > 0 ? Color.green : Color.secondary).help("Viewers")
                     Label(String(info.openComments ?? 0), systemImage: "bubble.left").help("Unresolved comments")
                 }
-                if workspace.tabs.contains(item.id) { Text("Open").foregroundStyle(Color.accentColor) }
+                if item.locations.contains(where: workspace.tabs.contains) { Text("Open").foregroundStyle(Color.accentColor) }
                 Spacer()
                 Menu {
+                    ForEach(item.alternatives, id: \.self) { url in
+                        Button("Open copy on " + (url.host(percentEncoded: false) ?? "") + (url.port.map { ":\($0)" } ?? "")) {
+                            workspace.show(url, in: files)
+                        }
+                    }
                     Button("Copy board URL") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(item.id.absoluteString, forType: .string)
@@ -239,54 +222,11 @@ struct BoardHome: View {
 
     private func refresh() async {
         loading = true
-        await HomeEntry.load(workspace.remote) { items, offline in
+        await HomeEntry.load(workspace.remote) { items, unavailable in
             entries = items
-            localOffline = offline
+            offline = unavailable
         }
         if !Task.isCancelled { loading = false; loaded = true }
-    }
-}
-extension HomeEntry {
-    @MainActor static func load(_ remote: [URL], update: ([HomeEntry], Bool) -> Void) async {
-        let local = LiveBoards.local
-        // One request per known server, including boards created by other clients.
-        let groups = Dictionary(grouping: remote) { LiveBoards.origin($0) }
-        await withTaskGroup(of: (URL, BoardDirectory?, String?).self) { group in
-            for origin in [local] + Array(groups.keys) {
-                group.addTask {
-                    async let identity = BoardDirectory.identity(origin)
-                    return await (origin, BoardDirectory.fetch(origin), identity)
-                }
-            }
-            var localOffline = false
-            var fresh: [HomeEntry] = []
-            var results: [(URL, BoardDirectory?, String?)] = []
-            for await result in group {
-                results.append(result)
-                if result.0 == local, let directory = result.1 {
-                    update(directory.boards.map { HomeEntry(id: local.appending(path: "b/" + $0.id), info: $0, local: true, unavailable: false) }, false)
-                }
-            }
-            // Prefer loopback when a remembered tailnet address reaches the same engine.
-            var seen = Set<String>()
-            for (origin, directory, identity) in results.sorted(by: { $0.0 == local && $1.0 != local }) {
-                guard !Task.isCancelled else { return }
-                if origin == local { localOffline = directory == nil }
-                if let directory {
-                    if let identity, !identity.isEmpty, !seen.insert(identity).inserted { continue }
-                    for info in directory.boards {
-                        let link = origin.appending(path: "b/" + info.id)
-                        fresh.append(HomeEntry(id: link, info: info, local: origin == local, unavailable: false))
-                    }
-                } else {
-                    for link in groups[origin] ?? [] {
-                        fresh.append(HomeEntry(id: link, info: nil, local: false, unavailable: true))
-                    }
-                }
-
-            }
-            if !Task.isCancelled { update(fresh, localOffline) }
-        }
     }
 }
 #endif

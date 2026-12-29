@@ -186,7 +186,7 @@ struct SerachContent: View {
     @State private var directory: [HomeEntry] = []
     @State private var monitor: Any?
     private var boards: [HomeEntry] {
-        directory.filter { searchText.isEmpty || $0.id.absoluteString.localizedCaseInsensitiveContains(searchText) }
+        directory.filter { $0.matches(searchText) }
             .sorted { $0.activity > $1.activity }
     }
     private var boardCount: Int { boards.count }
@@ -247,7 +247,7 @@ struct SerachContent: View {
                             searchResultSection("Boards") {
                                 ForEach(Array(boards.enumerated()), id: \.element.id) { i, board in
                                     SearchItemRow(image: NSWorkspace.shared.icon(for: .excalidrawFile),
-                                                  title: board.name, subtitle: board.source,
+                                                  title: board.name, subtitle: board.shared ? board.source + " · Also on other machines" : board.source,
                                                   isSelected: selectionIndex == i)
                                         .id(board.id)
                                         .onTapGesture { workspace.show(board.id, in: fileState); dismiss() }
